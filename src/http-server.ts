@@ -44,7 +44,8 @@ const mcpTransport = new StreamableHttpTransport({
 });
 const handleMcpRequest = mcpTransport.bind(mcpServer);
 const bundledPublicDir = join(dirname(process.execPath), "public");
-const publicDir = existsSync(join(bundledPublicDir, "index.html")) ? bundledPublicDir : "public";
+const sourceDir = join(import.meta.dir, "..");
+const publicDir = existsSync(join(bundledPublicDir, "index.html")) ? bundledPublicDir : join(sourceDir, "public");
 
 function generateClientId(): string {
   return crypto.randomUUID();
@@ -91,7 +92,7 @@ async function getOrBuildAppJs(): Promise<string> {
         appJsCache = text;
         return text;
       }
-      const build = await Bun.build({ entrypoints: ["src/web/App.tsx"], target: "browser", minify: false });
+      const build = await Bun.build({ entrypoints: [join(sourceDir, "src/web/App.tsx")], target: "browser", minify: false });
       if (!build.success || !build.outputs[0]) throw new Error("Build failed");
       const js = await build.outputs[0].text();
       appJsCache = js;
@@ -112,7 +113,7 @@ function getMoqPlayerJs(): Promise<string> {
     moqPlayerJs = (async () => {
       const prebuilt = Bun.file(join(publicDir, "moq-player.js"));
       if (await prebuilt.exists()) return prebuilt.text();
-      const build = await Bun.build({ entrypoints: ["client/moq-player.ts"], target: "browser", minify: true });
+      const build = await Bun.build({ entrypoints: [join(sourceDir, "client/moq-player.ts")], target: "browser", minify: true });
       if (!build.success || !build.outputs[0]) throw new Error("build de client/moq-player.ts falló");
       return build.outputs[0].text();
     })().catch((e) => { moqPlayerJs = null; throw e; });
@@ -353,7 +354,7 @@ function engineStatus() {
   }
   if (path === "/moq/demo" && req.method === "GET") {
     const demo = Bun.file(join(publicDir, "moq-demo.html"));
-    const f = (await demo.exists()) ? demo : Bun.file("client/demo.html");
+    const f = (await demo.exists()) ? demo : Bun.file(join(sourceDir, "client/demo.html"));
     if (!(await f.exists())) return new Response("demo no incluida", { status: 404, headers: corsHeaders() });
     return new Response(f, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...corsHeaders() } });
   }

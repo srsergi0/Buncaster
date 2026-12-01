@@ -71,7 +71,12 @@ if (!(Test-FfmpegSrt $localFfmpeg) -and !(Test-FfmpegSrt $pathFfmpeg.Source)) {
     }
 }
 
-$releaseUrl = 'https://github.com/srsergi0/Buncaster/releases/latest/download'
+$latest = Invoke-WebRequest -UseBasicParsing -Method Head -Uri 'https://github.com/srsergi0/Buncaster/releases/latest' -TimeoutSec 15
+$latestUri = $latest.BaseResponse.ResponseUri
+if (!$latestUri) { $latestUri = $latest.BaseResponse.RequestMessage.RequestUri }
+$version = $latestUri.Segments[-1]
+if ($version -notmatch '^v\d+\.\d+\.\d+$') { throw 'No se pudo determinar la última versión estable de Buncaster.' }
+$releaseUrl = "https://github.com/srsergi0/Buncaster/releases/download/$version"
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
 $staging = Join-Path $tempRoot ('bunradio-' + [guid]::NewGuid().ToString('N'))
 $null = New-Item -ItemType Directory -Path $staging
@@ -101,6 +106,7 @@ try {
     }
     $command = Join-Path $installDir 'buncaster.exe'
     Copy-Item -LiteralPath $binary -Destination $command -Force
+    [IO.File]::WriteAllLines((Join-Path $installDir '.buncaster-release'), @($version, $platform))
     Add-BuncasterToPath $installDir
     Write-Host 'Instalado en Windows. Abre una terminal nueva y ejecuta: buncaster'
     Write-Host 'Dashboard: http://127.0.0.1:8080/'

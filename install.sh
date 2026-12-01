@@ -64,6 +64,21 @@ configure_path() {
     printf 'Para actualizar el PATH de esta sesión: source %q\n' "$shell_rc"
 }
 
+latest_release() {
+    local tag url
+    if command -v curl >/dev/null 2>&1; then
+        url=$(curl -fsSLI --max-time 15 -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest") || return 1
+        tag=${url##*/}
+    else
+        tag=$(wget -qO- "https://api.github.com/repos/$REPO/releases/latest" | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')
+    fi
+    if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo 'No se pudo determinar la última versión estable de Buncaster.' >&2
+        return 1
+    fi
+    printf '%s\n' "$tag"
+}
+
 # Detectar Termux
 IS_TERMUX=false
 if [ -d "/data/data/com.termux" ] || [ "$TERMUX_VERSION" ]; then
@@ -177,24 +192,17 @@ if [ "$IS_TERMUX" = true ]; then
     BUN_VER=$("$BUN_BIN" --version 2>/dev/null | head -n1)
     printf "  ${GREEN}[OK] Bun disponible: %s (%s)${NC}\n" "$BUN_VER" "$BUN_BIN"
 
-    # Clonar repositorio
-    REPO_DIR="$HOME/bunradio"
-    if [ -d "$REPO_DIR" ]; then
-        rm -rf "$REPO_DIR"
+    RELEASE=$(latest_release)
+    mkdir -p "$INSTALL_DIR" "$HOME/bunradio"
+    INSTALL_DIR=$(cd "$INSTALL_DIR" && pwd -P)
+    REPO_DIR="$INSTALL_DIR/termux-source-$RELEASE"
+    if [[ ! -f "$REPO_DIR/src/cli.ts" ]]; then
+        source_stage=$(mktemp -d "$INSTALL_DIR/.termux-source-XXXXXX")
+        trap 'rm -rf -- "$source_stage"' EXIT
+        git clone --depth 1 --branch "$RELEASE" "https://github.com/${REPO}.git" "$source_stage"
+        (cd "$source_stage" && "$BUN_BIN" install --frozen-lockfile)
+        mv "$source_stage" "$REPO_DIR"
     fi
-
-    printf "  ${BOLD}Clonando repositorio...${NC}\n"
-    git clone --depth 1 "https://github.com/${REPO}.git" "$REPO_DIR"
-
-    # Instalar dependencias
-    printf "  ${BOLD}Instalando dependencias...${NC}\n"
-    cd "$REPO_DIR" || { printf "  ${RED}[ERROR] No se pudo entrar a %s${NC}\n" "$REPO_DIR"; exit 1; }
-    if ! "$BUN_BIN" install; then
-        printf "  ${RED}[ERROR] bun install fallo${NC}\n"
-        echo "  Intenta: bun-fix-network && bun install"
-        exit 1
-    fi
-    printf "  ${GREEN}[OK] Dependencias instaladas${NC}\n"
 
     # Crear script launcher — invoca el binario DIRECTO con shim + MEMTAG_OPTIONS
     # (no pasa por $PREFIX/bin/bun launcher, elimina capa de indireccion)
@@ -212,8 +220,10 @@ if [ "$IS_TERMUX" = true ]; then
     printf '    esac\n' >> "$INSTALL_DIR/$COMMAND_NAME"
     printf '  fi\n' >> "$INSTALL_DIR/$COMMAND_NAME"
     printf 'fi\n' >> "$INSTALL_DIR/$COMMAND_NAME"
-    printf 'cd "$HOME/bunradio" && exec "%s" run start\n' "$BUN_REAL" >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf 'export BUNCASTER_INSTALL_ROOT=%q\n' "$INSTALL_DIR" >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf 'cd "$HOME/bunradio" && exec %q %q "$@"\n' "$BUN_REAL" "$REPO_DIR/src/cli.ts" >> "$INSTALL_DIR/$COMMAND_NAME"
     chmod 755 "$INSTALL_DIR/$COMMAND_NAME"
+    printf '%s\ntermux\n' "$RELEASE" > "$INSTALL_DIR/.buncaster-release"
 
     configure_path
 
@@ -228,10 +238,6 @@ if [ "$IS_TERMUX" = true ]; then
     echo ""
     printf "    ${CYAN}source ~/.bashrc${NC}\n"
     printf "    ${CYAN}buncaster${NC}\n"
-    echo ""
-    echo "  O directamente:"
-    echo ""
-    printf "    ${CYAN}cd ~/bunradio && bun run start${NC}\n"
     echo ""
     echo "  Para crear tu radio:"
     echo ""
@@ -348,7 +354,8 @@ BINARY_NAME="bunradio-$PLATFORM"
 FFMPEG_NAME=ffmpeg
 FFMPEG_DIR="$INSTALL_DIR/ffmpeg-bin"
 
-RELEASE_URL="https://github.com/$REPO/releases/latest/download"
+RELEASE=$(latest_release)
+RELEASE_URL="https://github.com/$REPO/releases/download/$RELEASE"
 STAGING_DIR=$(mktemp -d)
 trap 'rm -rf -- "$STAGING_DIR"' EXIT
 printf 'Descargando %s y los archivos del panel web...\n' "$BINARY_NAME"
@@ -375,6 +382,8 @@ if ! prepare_ffmpeg; then
 fi
 "${SUDO[@]}" install -m 644 "$STAGING_DIR"/public/* "$INSTALL_DIR/public/"
 "${SUDO[@]}" install -m 755 "$STAGING_DIR/$COMMAND_NAME" "$INSTALL_DIR/$COMMAND_NAME"
+printf '%s\n%s\n' "$RELEASE" "$PLATFORM" > "$STAGING_DIR/.buncaster-release"
+"${SUDO[@]}" install -m 644 "$STAGING_DIR/.buncaster-release" "$INSTALL_DIR/.buncaster-release"
 
 configure_path
 

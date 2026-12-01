@@ -4,6 +4,7 @@
 // =============================================================
 import fs from "fs";
 import path from "path";
+import { selectInstalledRelease } from "./updater";
 
 function envInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -66,6 +67,11 @@ function getPipedLines(): string[] {
 
 // Parse CLI arguments
 const args = process.argv.slice(2);
+const release = await selectInstalledRelease(args);
+if (args.includes("--version")) {
+  console.log(release ?? "Buncaster (source build)");
+  process.exit(0);
+}
 let flagDashboard: string | null = null;
 let flagOutput: string | null = null;
 let flagSrt: string | null = null;
@@ -113,6 +119,7 @@ Opciones:
       --log-format <fmt>       Formato de logs: text (default) | json
       --log-level <lvl>        Nivel de logs: debug | info (default) | warn | error
   -h, --help                   Muestra esta ayuda
+      --version                Muestra la versión instalada
 
 Variables de entorno:
   NO_PROMPT=true               Omite preguntas interactivas

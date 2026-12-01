@@ -99,6 +99,8 @@ jobs:
 
             Abre una terminal nueva y ejecuta `buncaster`. Si instalaste desde WSL, ejecuta el comando en una terminal de Windows.
 
+            `buncaster` busca actualizaciones al arrancar. `buncaster --version` muestra la versión activa.
+
             El instalador también descarga `bunradio-public.tar.gz` para el panel web. Si haces una instalación manual, extrae el archivo con el directorio `public/` junto al binario.
 
             Usa en OBS la URL SRT que imprime BunRadio. Configura `FALLBACK_SOURCE` si quieres reproducir música entre emisiones.

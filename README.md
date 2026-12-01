@@ -24,6 +24,8 @@ curl -fsSL https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.sh 
 
 Open a new terminal and run **`buncaster`**. If you installed from WSL, run the command in a Windows terminal.
 
+`buncaster` checks GitHub for the latest stable release at startup and applies an available update before launching. If the check or download fails, it starts the installed version. Run `buncaster --version` to see the active version. If you installed v1.0.3 or earlier, run the installer once to enable updates.
+
 Linux uses the distribution's package manager and may ask for your `sudo` password. On macOS, the installer requires Homebrew to install `ffmpeg-full`. Windows uses WinGet if a compatible FFmpeg is unavailable. Desktop binaries target x86-64 and ARM64 on Linux (glibc or musl), macOS, and Windows. The CLI prints the dashboard and OBS URLs at startup.
 
 ### Docker
