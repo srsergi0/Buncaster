@@ -13,7 +13,7 @@ The installer checks whether FFmpeg can receive SRT and installs a compatible pa
 **Windows.** Install from PowerShell with one command.
 
 ```powershell
-powershell -NoProfile -Command "irm 'https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.ps1' | iex"
+& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.ps1')))
 ```
 
 **Linux, macOS, and Android (Termux).** Install from Bash with one command. From WSL or Git Bash, this command installs the native Windows executable.
