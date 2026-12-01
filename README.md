@@ -8,7 +8,7 @@ Buncaster is an internet radio server built with **Bun** and **FFmpeg**. It rece
 
 ### Automated installer
 
-On Linux, macOS, or Windows with WSL, install FFmpeg with SRT support and run the following in Bash. The installer downloads the CLI and dashboard from [GitHub Releases](https://github.com/srsergi0/Buncaster/releases).
+Run the installer in Bash on Linux, macOS, Windows (WSL or Git Bash), or Android (Termux). It checks whether FFmpeg can receive SRT and installs a compatible package when needed. The desktop installer downloads the CLI and dashboard from [GitHub Releases](https://github.com/srsergi0/Buncaster/releases).
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.sh | bash
@@ -16,6 +16,8 @@ curl -fsSL https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.sh 
 ```
 
 In Git Bash on Windows, run the same installer and launch `"$HOME/.bunradio/bunradio.exe"`. The CLI prints the dashboard and OBS URLs at startup.
+
+Linux and WSL use the distribution's package manager and may ask for your `sudo` password. On macOS, the installer requires Homebrew to install `ffmpeg-full`. Git Bash requires WinGet to install FFmpeg. If FFmpeg is already compatible, the installer skips the package manager. Desktop binaries target x86-64 and ARM64 on Linux (glibc or musl), macOS, and Windows.
 
 ### Docker
 

@@ -26,6 +26,15 @@ printf "${CYAN}         B U N R A D I O   I N S T A L L     ${NC}\n"
 printf "${CYAN}  ============================================${NC}\n"
 echo ""
 
+ffmpeg_has_srt() {
+    "$1" -hide_banner -protocols 2>/dev/null | awk '
+        /^Input:/ { input = 1 }
+        /^Output:/ { input = 0 }
+        input && $1 == "srt" { found = 1 }
+        END { exit !found }
+    '
+}
+
 # Detectar Termux
 IS_TERMUX=false
 if [ -d "/data/data/com.termux" ] || [ "$TERMUX_VERSION" ]; then
@@ -38,11 +47,22 @@ if [ "$IS_TERMUX" = true ]; then
     echo ""
 
     # Dependencias basicas
-    for p in git curl dpkg binutils ffmpeg; do
+    for p in git curl dpkg binutils; do
         if ! command -v "$p" &>/dev/null; then
             pkg install "$p" -y
         fi
     done
+    if ! ffmpeg_has_srt ffmpeg; then
+        if command -v ffmpeg >/dev/null 2>&1; then
+            pkg reinstall ffmpeg -y
+        else
+            pkg install ffmpeg -y
+        fi
+        if ! ffmpeg_has_srt ffmpeg; then
+            echo 'El paquete de Termux no ofrece FFmpeg con entrada SRT.' >&2
+            exit 1
+        fi
+    fi
     printf "  ${GREEN}[OK] dependencias del sistema disponibles${NC}\n"
 
     # Limpiar instalacion vieja de bun.sh que ensucia el PATH
@@ -214,6 +234,7 @@ detect_platform() {
         darwin:x86_64) echo macos-x64 ;;
         darwin:arm64) echo macos-arm64 ;;
         msys*:x86_64|mingw*:x86_64|cygwin*:x86_64) echo windows-x64 ;;
+        msys*:aarch64|mingw*:aarch64|cygwin*:aarch64|msys*:arm64|mingw*:arm64|cygwin*:arm64) echo windows-arm64 ;;
         *) printf 'Plataforma no compatible: %s (%s)\n' "$os" "$arch" >&2; return 1 ;;
     esac
 }
@@ -226,17 +247,117 @@ download() {
     fi
 }
 
+find_windows_ffmpeg() {
+    local store candidate
+    for store in "$LOCALAPPDATA" "${ProgramFiles:-}"; do
+        [[ -n "$store" ]] || continue
+        store=$(cygpath -u "$store")/Microsoft/WinGet
+        for candidate in "$store/Links/ffmpeg.exe" "$store"/Packages/Gyan.FFmpeg_*/ffmpeg-*-full_build/bin/ffmpeg.exe; do
+            if [[ -x "$candidate" ]] && ffmpeg_has_srt "$candidate"; then
+                printf '%s\n' "$candidate"
+                return 0
+            fi
+        done
+    done
+    return 1
+}
+
+install_linux_ffmpeg() {
+    local -a elevate=()
+    if [[ $(id -u) != 0 ]]; then
+        if ! command -v sudo >/dev/null 2>&1; then
+            echo 'Se requiere sudo para instalar FFmpeg con el gestor de paquetes.' >&2
+            return 1
+        fi
+        elevate=(sudo)
+    fi
+    if command -v apt-get >/dev/null 2>&1; then
+        "${elevate[@]}" apt-get install -y ffmpeg || {
+            "${elevate[@]}" apt-get update && "${elevate[@]}" apt-get install -y ffmpeg
+        }
+    elif command -v dnf >/dev/null 2>&1; then
+        "${elevate[@]}" dnf install -y ffmpeg-free
+    elif command -v pacman >/dev/null 2>&1; then
+        "${elevate[@]}" pacman -S --needed --noconfirm ffmpeg
+    elif command -v zypper >/dev/null 2>&1; then
+        "${elevate[@]}" zypper --non-interactive install ffmpeg
+    elif command -v apk >/dev/null 2>&1; then
+        "${elevate[@]}" apk add ffmpeg
+    else
+        echo 'No se encontró un gestor de paquetes Linux compatible para instalar FFmpeg.' >&2
+        return 1
+    fi
+}
+
+prepare_ffmpeg() {
+    local brew candidate
+    if ffmpeg_has_srt "$FFMPEG_DIR/$FFMPEG_NAME" || ffmpeg_has_srt ffmpeg; then
+        return 0
+    fi
+    echo 'Instalando FFmpeg con entrada SRT...'
+    case "$PLATFORM" in
+        macos-*)
+            brew=$(command -v brew || true)
+            if [[ -z "$brew" ]]; then
+                for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+                    if [[ -x "$candidate" ]]; then brew=$candidate; break; fi
+                done
+            fi
+            if [[ -z "$brew" ]]; then
+                echo 'Instala Homebrew desde https://brew.sh y vuelve a ejecutar el instalador.' >&2
+                return 1
+            fi
+            "$brew" install ffmpeg-full || return 1
+            candidate=$("$brew" --prefix ffmpeg-full)/bin/ffmpeg
+            ;;
+        windows-*)
+            if ! candidate=$(find_windows_ffmpeg); then
+                if ! command -v winget.exe >/dev/null 2>&1; then
+                    echo 'Se requiere WinGet (App Installer de Windows) para instalar FFmpeg.' >&2
+                    return 1
+                fi
+                winget.exe install --exact --id Gyan.FFmpeg --source winget --scope user \
+                    --accept-source-agreements --accept-package-agreements || return 1
+                candidate=$(find_windows_ffmpeg) || return 1
+            fi
+            ;;
+        linux-*)
+            install_linux_ffmpeg </dev/null || return 1
+            hash -r
+            if ffmpeg_has_srt ffmpeg; then return 0; fi
+            candidate=/usr/bin/ffmpeg
+            ;;
+    esac
+
+    if ! ffmpeg_has_srt "$candidate"; then
+        echo 'El FFmpeg instalado no admite SRT como protocolo de entrada.' >&2
+        return 1
+    fi
+    "${SUDO[@]}" mkdir -p "$FFMPEG_DIR" || return 1
+    if [[ "$PLATFORM" == windows-* ]]; then
+        "${SUDO[@]}" install -m 755 "$candidate" "$FFMPEG_DIR/$FFMPEG_NAME"
+    else
+        "${SUDO[@]}" ln -sfn "$candidate" "$FFMPEG_DIR/$FFMPEG_NAME"
+    fi
+}
+
 if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
     echo "Se requiere curl o wget." >&2
     exit 1
 fi
 
 PLATFORM=$(detect_platform)
+if [[ "$PLATFORM" == linux-* ]] && compgen -G '/lib/ld-musl-*.so.1' >/dev/null; then
+    PLATFORM+=-musl
+fi
 BINARY_NAME="bunradio-$PLATFORM"
 COMMAND_NAME=bunradio
+FFMPEG_NAME=ffmpeg
+FFMPEG_DIR="$INSTALL_DIR/ffmpeg-bin"
 if [[ "$PLATFORM" == windows-* ]]; then
     BINARY_NAME+=".exe"
     COMMAND_NAME+=".exe"
+    FFMPEG_NAME+=".exe"
 fi
 
 RELEASE_URL="https://github.com/$REPO/releases/latest/download"
@@ -260,6 +381,10 @@ if [[ "$INSTALL_DIR" == /usr/* || "$INSTALL_DIR" == /opt/* ]] && [ "$(id -u)" -n
     SUDO=(sudo)
 fi
 "${SUDO[@]}" mkdir -p "$INSTALL_DIR/public"
+if ! prepare_ffmpeg; then
+    echo 'No se pudo preparar FFmpeg con SRT. La instalación de BunRadio no se completó.' >&2
+    exit 1
+fi
 "${SUDO[@]}" install -m 644 "$STAGING_DIR"/public/* "$INSTALL_DIR/public/"
 "${SUDO[@]}" install -m 755 "$STAGING_DIR/$COMMAND_NAME" "$INSTALL_DIR/$COMMAND_NAME"
 
@@ -275,8 +400,5 @@ if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
     printf 'Para actualizar el PATH de esta sesión: source %q\n' "$SHELL_RC"
 fi
 
-if ! command -v ffmpeg >/dev/null 2>&1; then
-    printf 'Instala FFmpeg con soporte SRT antes de iniciar BunRadio.\n'
-fi
 printf 'Instalado. Ejecuta: %q\n' "$INSTALL_DIR/$COMMAND_NAME"
 printf 'Dashboard: http://127.0.0.1:8080/\n'

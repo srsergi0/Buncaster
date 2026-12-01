@@ -44,8 +44,16 @@ jobs:
       - name: Build Linux ARM64
         run: bun build --compile --target=bun-linux-arm64 --outfile=dist/bunradio-linux-arm64 src/cli.ts
 
+      - name: Build Linux musl
+        run: |
+          bun build --compile --target=bun-linux-x64-musl --outfile=dist/bunradio-linux-x64-musl src/cli.ts
+          bun build --compile --target=bun-linux-arm64-musl --outfile=dist/bunradio-linux-arm64-musl src/cli.ts
+
       - name: Build Windows x64
         run: bun build --compile --target=bun-windows-x64-baseline --outfile=dist/bunradio-windows-x64.exe src/cli.ts
+
+      - name: Build Windows ARM64
+        run: bun build --compile --target=bun-windows-arm64 --outfile=dist/bunradio-windows-arm64.exe src/cli.ts
 
       - name: Build macOS Intel
         run: bun build --compile --target=bun-darwin-x64 --outfile=dist/bunradio-macos-x64 src/cli.ts
@@ -65,14 +73,16 @@ jobs:
           body: |
             ## 🎙️ BunRadio ${{ steps.version.outputs.tag }}
             
-            Servidor de radio con ingesta SRT y salidas MP3 y Opus. Requiere FFmpeg con soporte SRT.
+            Servidor de radio con ingesta SRT y salidas MP3 y Opus. El instalador comprueba FFmpeg e instala una versión compatible con SRT cuando hace falta.
             
             ### Descarga
             | Plataforma | Archivo |
             |------------|---------|
             | Linux x64 | `bunradio-linux-x64` |
             | Linux ARM64 | `bunradio-linux-arm64` |
+            | Linux musl x64 / ARM64 | `bunradio-linux-x64-musl` / `bunradio-linux-arm64-musl` |
             | Windows x64 | `bunradio-windows-x64.exe` |
+            | Windows ARM64 | `bunradio-windows-arm64.exe` |
             | macOS Intel | `bunradio-macos-x64` |
             | macOS Apple Silicon | `bunradio-macos-arm64` |
             
@@ -89,7 +99,10 @@ jobs:
           files: |
             dist/bunradio-linux-x64
             dist/bunradio-linux-arm64
+            dist/bunradio-linux-x64-musl
+            dist/bunradio-linux-arm64-musl
             dist/bunradio-windows-x64.exe
+            dist/bunradio-windows-arm64.exe
             dist/bunradio-macos-x64
             dist/bunradio-macos-arm64
             dist/bunradio-public.tar.gz
