@@ -8,16 +8,23 @@ Buncaster is an internet radio server built with **Bun** and **FFmpeg**. It rece
 
 ### Automated installer
 
-Run the installer in Bash on Linux, macOS, Windows (WSL or Git Bash), or Android (Termux). It checks whether FFmpeg can receive SRT and installs a compatible package when needed. The desktop installer downloads the CLI and dashboard from [GitHub Releases](https://github.com/srsergi0/Buncaster/releases).
+The installer checks whether FFmpeg can receive SRT and installs a compatible package when needed. The desktop installer downloads the CLI and dashboard from [GitHub Releases](https://github.com/srsergi0/Buncaster/releases).
+
+**Windows.** Run these commands in PowerShell. The Bash installer also detects WSL or Git Bash and delegates to this native Windows installer. When installing from WSL, launch BunRadio from Windows PowerShell after the install finishes.
+
+```powershell
+& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.ps1')))
+& "$HOME\.bunradio\bunradio.exe"
+```
+
+**Linux, macOS, and Android (Termux).** Run these commands in Bash.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.sh | bash
 "$HOME/.bunradio/bunradio"
 ```
 
-In Git Bash on Windows, run the same installer and launch `"$HOME/.bunradio/bunradio.exe"`. The CLI prints the dashboard and OBS URLs at startup.
-
-Linux and WSL use the distribution's package manager and may ask for your `sudo` password. On macOS, the installer requires Homebrew to install `ffmpeg-full`. Git Bash requires WinGet to install FFmpeg. If FFmpeg is already compatible, the installer skips the package manager. Desktop binaries target x86-64 and ARM64 on Linux (glibc or musl), macOS, and Windows.
+Linux uses the distribution's package manager and may ask for your `sudo` password. On macOS, the installer requires Homebrew to install `ffmpeg-full`. Windows uses WinGet if a compatible FFmpeg is unavailable. Desktop binaries target x86-64 and ARM64 on Linux (glibc or musl), macOS, and Windows. The CLI prints the dashboard and OBS URLs at startup.
 
 ### Docker
 

@@ -12,6 +12,18 @@ set -e
 REPO="srsergi0/Buncaster"
 INSTALL_DIR="${BUNRADIO_DIR:-$HOME/.bunradio}"
 
+case "${WSL_INTEROP:+WSL}:$(uname -s):$(uname -r)" in
+    WSL:*|*:MINGW*:*|*:MSYS*:*|*:CYGWIN*:*|*:Linux:*[Mm]icrosoft*|*:Linux:*WSL*)
+        if ! command -v powershell.exe >/dev/null 2>&1; then
+            echo 'Abre PowerShell en Windows y ejecuta el comando de instalación del README.' >&2
+            exit 1
+        fi
+        echo 'Instalando BunRadio de forma nativa en Windows...'
+        powershell.exe -NoProfile -Command '& ([scriptblock]::Create((Invoke-RestMethod "https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.ps1")))'
+        exit $?
+        ;;
+esac
+
 # Colores ANSI
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -233,8 +245,6 @@ detect_platform() {
         linux:aarch64|linux:arm64) echo linux-arm64 ;;
         darwin:x86_64) echo macos-x64 ;;
         darwin:arm64) echo macos-arm64 ;;
-        msys*:x86_64|mingw*:x86_64|cygwin*:x86_64) echo windows-x64 ;;
-        msys*:aarch64|mingw*:aarch64|cygwin*:aarch64|msys*:arm64|mingw*:arm64|cygwin*:arm64) echo windows-arm64 ;;
         *) printf 'Plataforma no compatible: %s (%s)\n' "$os" "$arch" >&2; return 1 ;;
     esac
 }
@@ -245,21 +255,6 @@ download() {
     else
         wget -q "$1" -O "$2"
     fi
-}
-
-find_windows_ffmpeg() {
-    local store candidate
-    for store in "$LOCALAPPDATA" "${ProgramFiles:-}"; do
-        [[ -n "$store" ]] || continue
-        store=$(cygpath -u "$store")/Microsoft/WinGet
-        for candidate in "$store/Links/ffmpeg.exe" "$store"/Packages/Gyan.FFmpeg_*/ffmpeg-*-full_build/bin/ffmpeg.exe; do
-            if [[ -x "$candidate" ]] && ffmpeg_has_srt "$candidate"; then
-                printf '%s\n' "$candidate"
-                return 0
-            fi
-        done
-    done
-    return 1
 }
 
 install_linux_ffmpeg() {
@@ -310,17 +305,6 @@ prepare_ffmpeg() {
             "$brew" install ffmpeg-full || return 1
             candidate=$("$brew" --prefix ffmpeg-full)/bin/ffmpeg
             ;;
-        windows-*)
-            if ! candidate=$(find_windows_ffmpeg); then
-                if ! command -v winget.exe >/dev/null 2>&1; then
-                    echo 'Se requiere WinGet (App Installer de Windows) para instalar FFmpeg.' >&2
-                    return 1
-                fi
-                winget.exe install --exact --id Gyan.FFmpeg --source winget --scope user \
-                    --accept-source-agreements --accept-package-agreements || return 1
-                candidate=$(find_windows_ffmpeg) || return 1
-            fi
-            ;;
         linux-*)
             install_linux_ffmpeg </dev/null || return 1
             hash -r
@@ -334,11 +318,7 @@ prepare_ffmpeg() {
         return 1
     fi
     "${SUDO[@]}" mkdir -p "$FFMPEG_DIR" || return 1
-    if [[ "$PLATFORM" == windows-* ]]; then
-        "${SUDO[@]}" install -m 755 "$candidate" "$FFMPEG_DIR/$FFMPEG_NAME"
-    else
-        "${SUDO[@]}" ln -sfn "$candidate" "$FFMPEG_DIR/$FFMPEG_NAME"
-    fi
+    "${SUDO[@]}" ln -sfn "$candidate" "$FFMPEG_DIR/$FFMPEG_NAME"
 }
 
 if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
@@ -354,11 +334,6 @@ BINARY_NAME="bunradio-$PLATFORM"
 COMMAND_NAME=bunradio
 FFMPEG_NAME=ffmpeg
 FFMPEG_DIR="$INSTALL_DIR/ffmpeg-bin"
-if [[ "$PLATFORM" == windows-* ]]; then
-    BINARY_NAME+=".exe"
-    COMMAND_NAME+=".exe"
-    FFMPEG_NAME+=".exe"
-fi
 
 RELEASE_URL="https://github.com/$REPO/releases/latest/download"
 STAGING_DIR=$(mktemp -d)
