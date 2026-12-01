@@ -1,80 +1,87 @@
-# 🎙️ BunRadio
+# Buncaster (BunRadio)
 
-**Your entire internet radio station in a single binary. No Node, no npm.**
-
-Professional broadcast radio server built with **Bun** and **FFmpeg**. Ingests live broadcast streams from OBS Studio via SRT, delivers continuous, gapless MP3 and Opus streams to listeners, and features an automated music fallback and priority queue system.
+Buncaster is an internet radio server built with **Bun** and **FFmpeg**. It receives live audio from OBS Studio over SRT, serves MP3 and Opus streams over HTTP, and can play music from a local folder when the live source disconnects.
 
 ---
 
-## ⚡ Quick Start in 3 Seconds
+## Quick start
 
-### Option 1: Automated Installer (Recommended)
+### Automated installer
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/srsergi0/Buncaster-cli/main/install.sh | bash
-source ~/.bashrc
-bunradio
-```
-
-### Option 2: Docker
+On Linux, macOS, or Windows with WSL, install FFmpeg with SRT support and run the following in Bash. The installer downloads the CLI and dashboard from [GitHub Releases](https://github.com/srsergi0/Buncaster/releases).
 
 ```bash
-# With music folder mounted:
-docker run -p 8080:8080 -p 1936:1936/udp -v ./musica:/app/musica ghcr.io/srsergi0/buncaster-cli:latest
-
-# Live-only (silence until you go live):
-docker run -p 8080:8080 -p 1936:1936/udp -e FALLBACK_SOURCE="" ghcr.io/srsergi0/buncaster-cli:latest
+curl -fsSL https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.sh | bash
+"$HOME/.bunradio/bunradio"
 ```
 
-### Option 3: From Source
+In Git Bash on Windows, run the same installer and launch `"$HOME/.bunradio/bunradio.exe"`. The CLI prints the dashboard and OBS URLs at startup.
+
+### Docker
+
+The [published image](https://github.com/users/srsergi0/packages/container/package/buncaster) targets Linux x86-64 and includes FFmpeg. For a local setup, publish the web and SRT ports on loopback. The server transmits silence until OBS connects.
 
 ```bash
-bun install
-
-# Start immediately without prompts (uses env or defaults):
-bun run dev -- -y
-
-# Or launch with the interactive setup wizard:
-bun run dev
+docker run --rm -p 127.0.0.1:8080:8080 -p 127.0.0.1:1936:1936/udp ghcr.io/srsergi0/buncaster:latest
 ```
 
-### Option 4: Termux (Android)
+To play music between live broadcasts, create a local `musica` directory and put audio files in it:
 
-See [docs/TERMUX.md](docs/TERMUX.md) for detailed instructions. Additional architectural documentation is available in [docs/](docs/).
+```bash
+docker run --rm \
+  -p 127.0.0.1:8080:8080 -p 127.0.0.1:1936:1936/udp \
+  -v "$PWD/musica:/app/musica:ro" -e FALLBACK_SOURCE=/app/musica \
+  ghcr.io/srsergi0/buncaster:latest
+```
+
+### From source
+
+Install Git, Bun, and FFmpeg with SRT support. Run the commands below from a terminal. The `-y` flag starts the server without prompts. Run `bun run start` for the interactive setup.
+
+```bash
+git clone https://github.com/srsergi0/Buncaster.git
+cd Buncaster
+bun install --frozen-lockfile
+bun run start -y
+```
+
+Open `http://127.0.0.1:8080/` for the dashboard.
+
+### Termux (Android)
+
+See the [Termux guide](docs/TERMUX.md) for installing Bun and FFmpeg on Android. Use the SRT settings in this README for OBS.
 
 ---
 
-## 🎯 Zero Config & CLI Options
+## Configuration and CLI options
 
-BunRadio runs **zero-config** out of the box, or accepts CLI flags for unattended/headless production deployments:
+Buncaster accepts CLI flags and environment variables for unattended deployments.
 
 ```bash
-# CLI Flags:
-bun run dev -- -y                      # Non-interactive mode (uses env or defaults)
-bun run dev -- -p 8080 -s 1936 -y      # Explicit web and SRT ports
-bun run dev -- --help                  # Display all CLI flags and help
+bun run start -p 8080 -s 1936 -y    # Set the HTTP and SRT ports explicitly
+bun run start --help                # List CLI flags
 ```
 
 | Aspect | Default Behavior | Environment Variable | CLI Flag |
 |--------|------------------|----------------------|----------|
-| **Web / Dashboard Port** | 8080 (or next free port) | `PORT` / `DASHBOARD_PORT` | `-p`, `-d`, `--dashboard-port` |
-| **Streams Port (/mp3, /opus)** | Same as Dashboard | `OUTPUT_PORT` / `STREAM_PORT` | `-p`, `-o`, `--output-port` |
-| **OBS Ingest Port (SRT)** | 1936/udp (or next free) | `SRT_PORT` | `-s`, `--srt-port` |
-| **Non-Interactive Mode** | Disabled (interactive) | `NO_PROMPT=true` | `-y`, `--yes`, `--no-prompt` |
-| **Stream Key** | Auto-generated hex string | `RTMP_STREAM_KEY` | - |
-| **Music Fallback Source** | Current directory (or silence) | `FALLBACK_SOURCE` | - |
-| **Opus Tier** | Enabled (`mp3 320k` + `opus 96k`) | `ENABLE_OPUS_TIER=true` | - |
+| Web dashboard | TCP 8080 | `DASHBOARD_PORT` / `PORT` | `-d`, `--dashboard-port` |
+| HTTP streams | Same port as the dashboard | `OUTPUT_PORT` / `STREAM_PORT` | `-o`, `--output-port` |
+| OBS ingest (SRT) | UDP 1936 | `SRT_PORT` | `-s`, `--srt-port` |
+| Interactive prompts | Enabled for the source CLI | `NO_PROMPT=true` | `-y`, `--yes`, `--no-prompt` |
+| Stream key | Generated on startup unless set | `RTMP_STREAM_KEY` | |
+| Music fallback | Empty source, so silence plays off-air | `FALLBACK_SOURCE` | |
+| Opus output | Enabled at 96 kbps | `ENABLE_OPUS_TIER`, `OPUS_TIER_BITRATE_KBPS` | |
+
+Use `-p` or `--port` to set both HTTP ports. See [`.env.example`](.env.example) for more settings.
 
 ### Stream Endpoints
 
-BunRadio broadcasts in real-time **dual-tier**: `mp3 320k` (universal compatibility) + `opus 96k` (high-fidelity extreme efficiency). Direct URLs:
+| URL | Format at the default settings |
+| --- | --- |
+| `http://127.0.0.1:8080/mp3` | MP3, 320 kbps |
+| `http://127.0.0.1:8080/opus` | Ogg Opus, 96 kbps |
 
-```bash
-http://localhost:8080/mp3                 # Direct MP3 320k stream
-http://localhost:8080/opus                # Direct Opus 96k stream
-http://localhost:8080/stream              # Default stream
-http://localhost:8080/stream?format=opus  # Query parameter selector
-```
+If you configure a separate output port, use it for both audio URLs. The dashboard and control API use the dashboard port.
 
 ---
 
@@ -84,7 +91,7 @@ Measured rationale for every flag: [docs/ENGINE-ROUNDTABLE.md](docs/ENGINE-ROUND
 
 | Variable | Default | Effect |
 |----------|---------|--------|
-| `PREBUFFER_SECONDS` | `0` (off → `PREBUFFER_BYTES`) | Join burst measured in **seconds of audio per tier** (`seconds × tier kbps × 125` bytes). `10` ≈ 10 s behind live instead of ~65 s (opus 192k) with `PREBUFFER_BYTES=1572864`. |
+| `PREBUFFER_SECONDS` | `0` | Positive values size the join buffer per tier in seconds (`seconds × tier kbps × 125` bytes). `0` uses `PREBUFFER_BYTES`, which defaults to 8 KiB with low latency enabled and 64 KiB otherwise. |
 | `LOUDNESS_NORMALIZATION` | `false` | Per-track static gain toward `LOUDNESS_TARGET_LUFS` (ITU-R BS.1770 / EBU R128 measurement, cached). No compression/limiting. |
 | `LOUDNESS_TARGET_LUFS` | `-16` | Integrated loudness target. |
 | `LOUDNESS_TRUE_PEAK_DBTP` | `-1` | Gain is capped so the track's true peak stays at or below this ceiling. |
@@ -109,7 +116,7 @@ Measured rationale for every flag: [docs/ENGINE-ROUNDTABLE.md](docs/ENGINE-ROUND
 
 ### 📡 MoQ / WebTransport (medido en [docs/ENGINE-MOQ.md](docs/ENGINE-MOQ.md))
 
-Canal opcional de **baja latencia** (Media over QUIC): el motor codifica Opus en proceso (libopus FFI, tramas de 20 ms) y lo publica a un sidecar [`moq-relay`](https://github.com/moq-dev/moq) (imagen en `moq/relay/`), que lo sirve por WebTransport/UDP. Glass-to-glass medido en Chromium: **0,33–0,36 s** (HTTP `/opus` con el prebuffer de producción: **63,6 s**). El cliente (`/moq/player.js`, demo en `/moq/demo`) cae solo al stream HTTP si algo falla. Todo apagado por defecto.
+Canal opcional de **baja latencia** (Media over QUIC). El motor codifica Opus en proceso mediante libopus y lo publica a un relay que sirve audio por WebTransport sobre UDP. En el banco de pruebas de Bloom se midieron **0,33–0,36 s** de extremo a extremo en Chromium. La prueba HTTP con `/opus` y el prebuffer de producción dio **63,6 s**. El reproductor usa `/opus` como respaldo HTTP. [Relay](https://github.com/moq-dev/moq) · [Configuración y mediciones](docs/ENGINE-MOQ.md)
 
 | Variable | Default | Efecto |
 |----------|---------|--------|
@@ -124,7 +131,7 @@ Canal opcional de **baja latencia** (Media over QUIC): el motor codifica Opus en
 | `MOQ_MAX_AGE_MS` | `1000` | Edad máxima de un grupo no-último antes de que el relay lo salte. |
 | `MOQ_CLIENT_TARGET_MS` | `250` | Jitter buffer objetivo del cliente (en `/moq/session`). |
 | `MOQ_CERT_DIR` | `/moq-secrets` | Volumen compartido con el relay: `cert.pem`/`key.pem` (activo), `next.*` y `publish.jwk`. Claves 0600. |
-| `MOQ_CERT_DAYS` / `MOQ_CERT_ROTATE_DAYS` | `10` / `5` | Certificado ECDSA P-256 autofirmado (≤ 14 días, `serverCertificateHashes`); se rota con solape. |
+| `MOQ_CERT_DAYS` / `MOQ_CERT_ROTATE_DAYS` | `10` / `5` | Validez y rotación del certificado ECDSA P-256 autofirmado. La configuración limita la validez a 13 días. |
 | `MOQ_CERT_NAMES` | `localhost` | SAN del certificado (DNS/IPv4, comas). |
 | `MOQ_SECRETS_UID` | `10001` | Dueño de los secretos (usuario del relay) si el motor corre como root. |
 | `MOQ_FALLBACK_URL` | `/opus` | Stream HTTP de respaldo del cliente. |
@@ -140,15 +147,15 @@ New observability: `/status` and `/health` include an `engine` block (current tr
 
 ## 📡 OBS Studio (Live SRT Ingestion)
 
-1. Open **OBS Studio** → **Settings** → **Stream**
-2. **Service**: `Custom...`
-3. **Server**: 
+1. Open **OBS Studio → Settings → Stream** and choose **Custom…** under **Service**.
+2. Paste the SRT URL printed by the CLI into **Server**. For OBS on the same machine, it has this form.
    ```text
    srt://127.0.0.1:1936?streamid=live/YOUR_STREAM_KEY
    ```
-   *(Important: use `127.0.0.1` on Windows instead of `localhost` to avoid IPv6 loopback resolution timeout).*
-4. **Stream Key**: **LEAVE COMPLETELY BLANK** (the ID is already embedded in the `?streamid` URL parameter).
-5. Click **"Start Streaming"**.
+3. Leave the **Stream Key** field empty. The URL already contains the SRT stream ID.
+4. Select **Start Streaming**.
+
+For OBS on a separate machine, replace `127.0.0.1` with the server's address and make UDP port `1936` reachable from OBS. For Docker, publish the SRT port on the interface that OBS can reach.
 
 ---
 
@@ -156,61 +163,39 @@ New observability: `/status` and `/health` include an `engine` block (current tr
 
 | Endpoint | Method | Auth | Description |
 |----------|--------|------|-------------|
-| `/stream` (or `/mp3`, `/opus`) | GET | Public | Continuous live audio stream |
-| `/api/now-playing` | GET | Public | Current track metadata, artist, title, progress & duration |
+| `/mp3`, `/opus` | GET, HEAD | Public | Continuous audio streams |
+| `/api/now-playing`, `/api/current-track` | GET | Public | Live status and current track metadata |
 | `/health` | GET | Public | Health check with RAM usage, process state, and diagnostics |
 | `/status` | GET | Public | Real-time station metrics (JSON) |
 | `/metrics` | GET | Public | Prometheus-compatible metrics |
 | `/api/queue` | GET | Admin | Retrieve current ordered playback queue |
 | `/api/queue/add` | POST | Admin | Enqueue track (`{"file": "musica/track.mp3"}`) |
-| `/api/queue/remove` | POST | Admin | Remove track by index or filename (`{"index": 0}`) |
+| `/api/queue/remove` | POST | Admin | Remove by zero-based index (`{"index": 0}`) or exact queued path (`{"file": "musica/track.mp3"}`) |
 | `/api/queue/move` | POST | Admin | Reorder track in queue (`{"from": 2, "to": 0}`) |
 | `/api/queue/clear` | POST | Admin | Clear entire playback queue |
-| `/api/skip` | POST | Admin | Skip current playing track |
-| `/api/fallback` | POST | Admin | Change music directory (`{"folder": "musica/rock"}`) |
+| `/api/skip` | POST | Admin | Skip the current fallback track |
+| `/api/fallback` | POST | Admin | Set the music folder (`{"folder": "musica/rock"}`) or select live-only mode (`{"folder": ""}`) |
 | `/api/stop` | POST | Admin | Graceful server shutdown |
 
 ---
 
-## 🏥 Health Check & Observability
+## Health and observability
 
-The `/health` endpoint exposes truthful runtime diagnostics:
-
-```json
-{
-  "status": "ok",
-  "uptime": 120,
-  "memory": { "rss": 85, "heapTotal": 4, "heapUsed": 38, "external": 42 },
-  "processes": { "masterEncoder": true, "opusTier": true, "rtmpSource": true },
-  "broadcasting": false,
-  "sourceConnected": false,
-  "fallback": {
-    "active": true,
-    "paused": false,
-    "currentTrack": "Artist - Song Title",
-    "queue": []
-  },
-  "listeners": 0,
-  "listenersMp3": 0,
-  "listenersOpus": 0,
-  "maxListeners": 500,
-  "audio": {
-    "clockSamples": 5760000,
-    "samplesProduced": 5760000,
-    "underruns": 0
-  }
-}
+```bash
+curl -fsS http://127.0.0.1:8080/health
+curl -fsS http://127.0.0.1:8080/status
+curl -fsS http://127.0.0.1:8080/metrics
 ```
 
-Docker includes an automated `HEALTHCHECK` running every 30 seconds.
+Check the JSON `status` field in `/health` for `ok` or `degraded`. That response also reports memory in MiB, listener counts, and the audio clock. Docker checks whether the endpoint responds every 30 seconds.
 
 ---
 
 ## 🔒 Security & Access Control
 
-Control and mutation routes (`/api/*`, `/admin/api/*`, `/mcp`) are secured via:
-- **HTTP Basic Auth**: Configured via `.env` credentials (`ADMIN_USER`, `ADMIN_PASSWORD`).
-- **Bearer Token**: `Authorization: Bearer <YOUR_STREAM_KEY>`.
+Set `ADMIN_PASSWORD` before exposing the dashboard port. With a password set, the admin API accepts HTTP Basic authentication (`ADMIN_USER`, which defaults to `admin`, and `ADMIN_PASSWORD`) or `Authorization: Bearer <RTMP_STREAM_KEY>`. An empty `ADMIN_PASSWORD` leaves the admin API open.
+
+The `/mcp` endpoint always requires the stream key as a Bearer token. Audio streams, now-playing metadata, and health and metrics endpoints are public. With separate HTTP ports, the output listener serves only `/mp3`, `/opus`, `/health`, `/status`, and `/metrics`.
 
 ---
 
@@ -231,7 +216,7 @@ BunRadio includes a Model Context Protocol (MCP) server allowing direct control 
 }
 ```
 
-Included MCP tools: `get_status`, `get_queue`, `push_to_queue`, `remove_from_queue`, `clear_queue`, `move_in_queue`, `skip_track`.
+The MCP server exposes `get_status`, `get_queue`, `push_to_queue`, `remove_from_queue`, `clear_queue`, `move_in_queue`, `skip_track`, `shuffle_playlist`, `list_files`, and `toggle_fallback`.
 
 ---
 

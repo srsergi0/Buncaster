@@ -11,6 +11,7 @@ permissions:
 
 jobs:
   build:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     
     steps:
@@ -26,20 +27,31 @@ jobs:
       - name: Run automated test suite
         run: bun test
 
+      - name: Package dashboard and MoQ assets
+        run: |
+          bash -n install.sh
+          mkdir -p dist
+          bun build src/web/App.tsx --outfile=public/app.js --target=browser
+          bun run build:moq-client
+          cp client/demo.html public/moq-demo.html
+          tar -czf dist/bunradio-public.tar.gz public/index.html public/app.js public/moq-player.js public/moq-demo.html
+
       - name: Build Linux x64
-        run: bun build --compile --target=bun-linux-x64-modern --outfile=dist/bunradio-linux-x64 src/index-rtmp.ts
+        run: |
+          bun build --compile --target=bun-linux-x64-baseline --outfile=dist/bunradio-linux-x64 src/cli.ts
+          ./dist/bunradio-linux-x64 --help
 
       - name: Build Linux ARM64
-        run: bun build --compile --target=bun-linux-arm64 --outfile=dist/bunradio-linux-arm64 src/index-rtmp.ts
+        run: bun build --compile --target=bun-linux-arm64 --outfile=dist/bunradio-linux-arm64 src/cli.ts
 
       - name: Build Windows x64
-        run: bun build --compile --target=bun-windows-x64-modern --outfile=dist/bunradio-windows-x64.exe src/index-rtmp.ts
+        run: bun build --compile --target=bun-windows-x64-baseline --outfile=dist/bunradio-windows-x64.exe src/cli.ts
 
       - name: Build macOS Intel
-        run: bun build --compile --target=bun-darwin-x64 --outfile=dist/bunradio-macos-x64 src/index-rtmp.ts
+        run: bun build --compile --target=bun-darwin-x64 --outfile=dist/bunradio-macos-x64 src/cli.ts
 
       - name: Build macOS Apple Silicon
-        run: bun build --compile --target=bun-darwin-arm64 --outfile=dist/bunradio-macos-arm64 src/index-rtmp.ts
+        run: bun build --compile --target=bun-darwin-arm64 --outfile=dist/bunradio-macos-arm64 src/cli.ts
 
       - name: Get version
         id: version
@@ -53,7 +65,7 @@ jobs:
           body: |
             ## 🎙️ BunRadio ${{ steps.version.outputs.tag }}
             
-            Tu radio en un solo binario. Sin Node, sin npm, sin Docker.
+            Servidor de radio con ingesta SRT y salidas MP3 y Opus. Requiere FFmpeg con soporte SRT.
             
             ### Descarga
             | Plataforma | Archivo |
@@ -66,24 +78,20 @@ jobs:
             
             ### Instalación rápida
             ```bash
-            # Linux/macOS
+            # Linux, macOS o WSL
             curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | bash
-            
-            # O descarga directamente y ejecuta
-            chmod +x bunradio-linux-x64
-            ./bunradio-linux-x64
+            "$HOME/.bunradio/bunradio"
             ```
-            
-            ### ¡Tu radio está lista!
-            - Coloca una carpeta `musica` junto al binario
-            - Ejecuta `./bunradio`
-            - Abre OBS → Custom → `rtmp://localhost:1935/live`
-            - Stream key se genera automáticamente
+
+            El instalador también descarga `bunradio-public.tar.gz` para el panel web. Si haces una instalación manual, extrae el archivo con el directorio `public/` junto al binario.
+
+            Usa en OBS la URL SRT que imprime BunRadio. Configura `FALLBACK_SOURCE` si quieres reproducir música entre emisiones.
           files: |
             dist/bunradio-linux-x64
             dist/bunradio-linux-arm64
             dist/bunradio-windows-x64.exe
             dist/bunradio-macos-x64
             dist/bunradio-macos-arm64
+            dist/bunradio-public.tar.gz
           draft: false
           prerelease: false

@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { config } from "./config";
 import { state } from "./state";
 import { preBuffer, preBufferOpus } from "./pre-buffer";
@@ -41,6 +43,8 @@ const mcpTransport = new StreamableHttpTransport({
   sessionAdapter: mcpSessionAdapter,
 });
 const handleMcpRequest = mcpTransport.bind(mcpServer);
+const bundledPublicDir = join(dirname(process.execPath), "public");
+const publicDir = existsSync(join(bundledPublicDir, "index.html")) ? bundledPublicDir : "public";
 
 function generateClientId(): string {
   return crypto.randomUUID();
@@ -81,7 +85,7 @@ async function getOrBuildAppJs(): Promise<string> {
 
   appJsBuilding = (async () => {
     try {
-      const prebuilt = Bun.file("public/app.js");
+      const prebuilt = Bun.file(join(publicDir, "app.js"));
       if (await prebuilt.exists()) {
         const text = await prebuilt.text();
         appJsCache = text;
@@ -106,7 +110,7 @@ let moqPlayerJs: Promise<string> | null = null;
 function getMoqPlayerJs(): Promise<string> {
   if (!moqPlayerJs) {
     moqPlayerJs = (async () => {
-      const prebuilt = Bun.file("public/moq-player.js");
+      const prebuilt = Bun.file(join(publicDir, "moq-player.js"));
       if (await prebuilt.exists()) return prebuilt.text();
       const build = await Bun.build({ entrypoints: ["client/moq-player.ts"], target: "browser", minify: true });
       if (!build.success || !build.outputs[0]) throw new Error("build de client/moq-player.ts falló");
@@ -319,7 +323,7 @@ function engineStatus() {
   // ---- Web UI (TSX — Bun compiles) ----
   if (path === "/" || path === "/index.html") {
     try {
-      const html = await Bun.file("public/index.html").text();
+      const html = await Bun.file(join(publicDir, "index.html")).text();
       return new Response(html, { headers: { "Content-Type": "text/html", ...corsHeaders() } });
     } catch {
       return new Response("<h1>BUNRADIO</h1><p>Web UI not built — run <code>bun run build</code></p><p><a href='/mp3'>/mp3</a> <a href='/opus'>/opus</a></p>", { headers: { "Content-Type": "text/html", ...corsHeaders() } });
@@ -348,7 +352,7 @@ function engineStatus() {
     }
   }
   if (path === "/moq/demo" && req.method === "GET") {
-    const demo = Bun.file("public/moq-demo.html");
+    const demo = Bun.file(join(publicDir, "moq-demo.html"));
     const f = (await demo.exists()) ? demo : Bun.file("client/demo.html");
     if (!(await f.exists())) return new Response("demo no incluida", { status: 404, headers: corsHeaders() });
     return new Response(f, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache", ...corsHeaders() } });
