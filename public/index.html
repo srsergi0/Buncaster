@@ -129,7 +129,7 @@
 
     .transport {
       background: #1e2027; border-top: 1px solid #ffffff11; border-bottom: 2px solid #77d9df;
-      display: grid; grid-template-columns: auto minmax(108px, 1fr) minmax(75px, .75fr) minmax(64px, .42fr);
+      display: grid; grid-template-columns: auto minmax(108px, 1fr) minmax(75px, .72fr) auto;
       align-items: center; gap: clamp(9px, 2vw, 19px); padding: 13px 15px;
     }
     .play-button {
@@ -149,7 +149,29 @@
     .timeline small { display: block; margin-top: 6px; white-space: nowrap; font-family: var(--mono); }
     .timeline small span { color: #797c89; }
     .volume { display: grid; gap: 4px; }
-    .volume input { width: 100%; margin: 0; accent-color: var(--cyan); cursor: pointer; }
+    .volume-control {
+      display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 6px;
+      border: 1px solid #414754; border-radius: 18px; background: #171920;
+    }
+    .volume-mute {
+      width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%;
+      display: grid; place-items: center; background: transparent; color: var(--cyan);
+    }
+    .volume-mute:hover { background: #2b333d; color: #c9f8f8; }
+    .volume-mute[aria-pressed="true"] { color: var(--pink); }
+    .volume-control input[type="range"] {
+      width: 72px; height: 4px; margin: 0; appearance: none; border-radius: 99px; cursor: pointer;
+      background: linear-gradient(90deg, var(--cyan) var(--vol, 70%), #383c46 var(--vol, 70%));
+    }
+    .volume-control input[type="range"]::-webkit-slider-thumb {
+      appearance: none; width: 11px; height: 11px; border-radius: 50%;
+      background: #c9f8f8; border: 1px solid #16262b; box-shadow: 0 0 8px #75dce480;
+    }
+    .volume-control input[type="range"]::-moz-range-thumb {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: #c9f8f8; border: 1px solid #16262b; box-shadow: 0 0 8px #75dce480;
+    }
+    .volume-value { min-width: 3ch; text-align: right; color: var(--muted); font: 10px var(--mono); }
 
     .side { display: grid; grid-template-rows: auto 1fr; gap: 16px; min-width: 0; }
     .bus-list { padding: 12px; display: grid; gap: 8px; }

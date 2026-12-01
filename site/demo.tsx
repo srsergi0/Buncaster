@@ -1,29 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { SignalDisplay, visualPresets, type VisualPreset } from "../src/web/SignalDisplay";
+import { PresetSwitcher, SignalDisplay, type VisualPreset } from "../src/web/SignalDisplay";
+import { VolumeControl } from "../src/web/VolumeControl";
 
 const streamUrl = "https://radio-bloom.taptapp.xyz/radiobloom";
 const defaultVolume = 34;
 type PlaybackState = "idle" | "connecting" | "playing" | "error";
 type AudioGraph = { context: AudioContext; volume: GainNode };
-
-function SpeakerIcon({ level }: { level: number }) {
-  return (
-    <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3.5 8h3l4-3.5v11l-4-3.5h-3z" fill="currentColor" stroke="none" />
-      {level === 0 ? (
-        <path d="M13 7.5l4 5m0-5l-4 5" />
-      ) : level < 55 ? (
-        <path d="M13.3 7.5a3.6 3.6 0 0 1 0 5" />
-      ) : (
-        <>
-          <path d="M13.2 7.7a3.4 3.4 0 0 1 0 4.6" />
-          <path d="M15.4 5.5a6.5 6.5 0 0 1 0 9" />
-        </>
-      )}
-    </svg>
-  );
-}
 
 function PreviewConsole() {
   const [preset, setPreset] = useState<VisualPreset>("pulse");
@@ -33,11 +16,13 @@ function PreviewConsole() {
   const audio = useRef<HTMLAudioElement>(null);
   const graph = useRef<AudioGraph | null>(null);
   const volumeRef = useRef(defaultVolume);
-  const lastNonZeroVolume = useRef(defaultVolume);
   const attempt = useRef(0);
 
-  function applyGain(percent: number) {
-    const gain = Math.min(1, Math.max(0, percent / 100));
+  function changeVolume(next: number) {
+    const clamped = Math.min(100, Math.max(0, Math.round(next)));
+    volumeRef.current = clamped;
+    setVolume(clamped);
+    const gain = clamped / 100;
     const playback = graph.current;
     if (playback) {
       const now = playback.context.currentTime;
@@ -46,18 +31,6 @@ function PreviewConsole() {
     } else if (audio.current) {
       audio.current.volume = gain;
     }
-  }
-
-  function changeVolume(next: number) {
-    const clamped = Math.min(100, Math.max(0, Math.round(next)));
-    volumeRef.current = clamped;
-    if (clamped > 0) lastNonZeroVolume.current = clamped;
-    setVolume(clamped);
-    applyGain(clamped);
-  }
-
-  function toggleMute() {
-    changeVolume(volumeRef.current === 0 ? lastNonZeroVolume.current || defaultVolume : 0);
   }
 
   function disconnect() {
@@ -151,30 +124,8 @@ function PreviewConsole() {
     </div>
     <div className="demo-tools">
       <button className="demo-play" type="button" aria-pressed={listening} onClick={() => void toggle()}>{state === "connecting" ? "Cancelar conexión" : listening ? "Detener radio" : "Probar señal"}</button>
-      <div className="demo-volume">
-        <button
-          className="demo-mute"
-          type="button"
-          onClick={toggleMute}
-          aria-label={volume === 0 ? "Activar sonido" : "Silenciar"}
-          aria-pressed={volume === 0}
-        >
-          <SpeakerIcon level={volume} />
-        </button>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          value={volume}
-          style={{ ["--vol" as string]: `${volume}%` }}
-          onChange={event => changeVolume(Number(event.currentTarget.value))}
-          aria-label="Volumen de la radio"
-        />
-        <span className="demo-volume-value" aria-hidden="true">{volume}%</span>
-      </div>
-      <div className="demo-presets" role="group" aria-label="Estilo de visualización">
-        {(Object.keys(visualPresets) as VisualPreset[]).map(mode => <button key={mode} type="button" aria-pressed={mode === preset} onClick={() => setPreset(mode)}>{visualPresets[mode]}</button>)}
-      </div>
+      <VolumeControl value={volume} onChange={changeVolume} label="Volumen de la radio" fallbackVolume={defaultVolume} />
+      <PresetSwitcher preset={preset} onChange={setPreset} className="demo-presets" />
     </div>
   </>;
 }

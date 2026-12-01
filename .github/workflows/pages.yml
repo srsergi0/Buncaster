@@ -6,6 +6,7 @@ on:
     paths:
       - 'site/**'
       - 'src/web/SignalDisplay.tsx'
+      - 'src/web/VolumeControl.tsx'
       - 'docs/assets/buncaster-cover.png'
       - 'package.json'
       - 'bun.lock'

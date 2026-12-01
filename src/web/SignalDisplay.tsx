@@ -3,6 +3,26 @@ import React, { useEffect, useRef } from "react";
 export const visualPresets = { pulse: "Pulso", orbit: "Órbita", prism: "Prisma" } as const;
 export type VisualPreset = keyof typeof visualPresets;
 
+export function PresetSwitcher({
+  preset,
+  onChange,
+  className,
+}: {
+  preset: VisualPreset;
+  onChange: (next: VisualPreset) => void;
+  className: string;
+}) {
+  return (
+    <div className={className} role="group" aria-label="Estilo de visualización">
+      {(Object.keys(visualPresets) as VisualPreset[]).map(mode => (
+        <button key={mode} type="button" aria-pressed={mode === preset} onClick={() => onChange(mode)}>
+          {visualPresets[mode]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const BAND_COUNT = 32;
 const PULSE_POINTS = 72;
 const PRISM_BARS = 60;

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { SignalDisplay, visualPresets, type VisualPreset } from "./SignalDisplay";
+import { PresetSwitcher, SignalDisplay, type VisualPreset } from "./SignalDisplay";
+import { VolumeControl } from "./VolumeControl";
 
 type Track = { display?: string; title?: string; artist?: string; elapsed?: number; duration?: number; progress?: number };
 type Status = {
@@ -205,9 +206,7 @@ function Dashboard() {
           <section className="panel analyzer" aria-labelledby="analyzer-title">
             <div className="module-head analyzer-head">
               <h2 id="analyzer-title"><span className="module-light" />Analizador de señal</h2>
-              <div className="visual-modes" role="group" aria-label="Estilo de visualización">
-                {(Object.keys(visualPresets) as VisualPreset[]).map(style => <button key={style} type="button" aria-pressed={preset === style} onClick={() => setPreset(style)}>{visualPresets[style]}</button>)}
-              </div>
+              <PresetSwitcher preset={preset} onChange={setPreset} className="visual-modes" />
             </div>
             <div className="scope">
               <SignalDisplay analyser={analyser} listening={listening} preset={preset} />
@@ -222,7 +221,10 @@ function Dashboard() {
               <button className={"play-button " + (listening || connecting ? "playing" : "")} type="button" onClick={listen} aria-label={connecting ? "Cancelar conexión del monitor" : listening ? "Pausar monitor" : "Escuchar monitor"} aria-pressed={listening || connecting}><i /></button>
               <div className="track"><span>EN REPRODUCCIÓN</span><strong title={track?.display}>{live ? "Entrada en directo" : fallback ? track?.title || track?.display || "Música de respaldo" : "Silencio"}</strong><small>{track?.artist || (live ? "OBS Studio" : "Señal de salida")}</small></div>
               <div className="timeline"><progress value={Math.max(0, Math.min(1, track?.progress ?? 0))} /><small>{clock(track?.elapsed)} <span>/</span> {clock(track?.duration)}</small></div>
-              <label className="volume"><span>NIVEL</span><input type="range" min="0" max="100" value={volume} onChange={event => changeVolume(Number(event.currentTarget.value))} aria-label="Volumen del monitor" /></label>
+              <div className="volume">
+                <span>NIVEL</span>
+                <VolumeControl value={volume} onChange={changeVolume} label="Volumen del monitor" fallbackVolume={70} />
+              </div>
             </div>
           </section>
           <aside className="side">
