@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { SignalDisplay, visualPresets, type VisualPreset } from "./SignalDisplay";
 
 type Track = { display?: string; title?: string; artist?: string; elapsed?: number; duration?: number; progress?: number };
 type Status = {
@@ -18,104 +19,16 @@ function clock(seconds?: number) {
   return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
 }
 
-function SignalDisplay({ analyser, listening }: { analyser: AnalyserNode | null; listening: boolean }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const element = canvas.current;
-    const context = element?.getContext("2d");
-    if (!element || !context) return;
-    const bins = new Uint8Array(analyser?.frequencyBinCount ?? 0);
-    let frame = 0;
-    const draw = () => {
-      const bounds = element.getBoundingClientRect();
-      const ratio = Math.min(window.devicePixelRatio || 1, 2);
-      const size = Math.min(bounds.width, bounds.height);
-      if (!size) return;
-      const width = Math.round(bounds.width * ratio), height = Math.round(bounds.height * ratio);
-      if (element.width !== width || element.height !== height) {
-        element.width = width;
-        element.height = height;
-      }
-      context.setTransform(ratio, 0, 0, ratio, width / 2, height / 2);
-      context.clearRect(-bounds.width / 2, -bounds.height / 2, bounds.width, bounds.height);
-      const radius = size * .39;
-      const base = context.createRadialGradient(0, 0, radius * .08, 0, 0, radius);
-      base.addColorStop(0, "#282b31");
-      base.addColorStop(1, "#202228");
-      context.fillStyle = base;
-      context.beginPath();
-      context.arc(0, 0, radius, 0, Math.PI * 2);
-      context.fill();
-      for (let ring = 1; ring <= 5; ring++) {
-        context.beginPath();
-        context.arc(0, 0, radius * ring / 5, 0, Math.PI * 2);
-        context.strokeStyle = ring === 5 ? "#ffffff25" : "#ffffff18";
-        context.lineWidth = 1;
-        context.stroke();
-      }
-      const turn = Math.PI * 2;
-      for (let tick = 0; tick < 60; tick++) {
-        const angle = tick * turn / 60;
-        const long = tick % 10 === 0;
-        context.beginPath();
-        context.moveTo(Math.cos(angle) * radius * (long ? .91 : .97), Math.sin(angle) * radius * (long ? .91 : .97));
-        context.lineTo(Math.cos(angle) * radius, Math.sin(angle) * radius);
-        context.strokeStyle = long ? "#ffffff45" : "#ffffff27";
-        context.stroke();
-        if (!long) continue;
-        context.beginPath();
-        context.moveTo(0, 0);
-        context.lineTo(Math.cos(angle) * radius * .9, Math.sin(angle) * radius * .9);
-        context.strokeStyle = "#ffffff15";
-        context.stroke();
-      }
-      if (listening && analyser) analyser.getByteFrequencyData(bins);
-      const points = Array.from({ length: 100 }, (_, i) => {
-        const angle = i / 100 * turn;
-        const signal = listening && bins.length ? bins[Math.floor((1 - Math.abs(Math.cos(angle / 2))) * (bins.length - 1))]! / 255 : 0;
-        const profile = .63 + .12 * Math.sin(3 * angle + .9) + .085 * Math.sin(5 * angle - .8) + .07 * Math.cos(angle - 1.8);
-        const distance = radius * (listening ? .31 + .36 * signal + .3 * (profile - .45) : profile);
-        return [Math.cos(angle) * distance, Math.sin(angle) * distance] as const;
-      });
-      const tint = context.createLinearGradient(-radius, radius * .3, radius, -radius * .6);
-      tint.addColorStop(0, "#61edec");
-      tint.addColorStop(.44, "#55b9f1");
-      tint.addColorStop(1, "#e587ae");
-      context.beginPath();
-      points.forEach((point, i) => {
-        if (i === 0) context.moveTo(...point);
-        else context.lineTo(...point);
-      });
-      context.closePath();
-      context.fillStyle = "#3ebbd60b";
-      context.fill();
-      context.strokeStyle = tint;
-      context.lineWidth = 2.4;
-      context.shadowColor = "#50c8e16b";
-      context.shadowBlur = 11;
-      context.stroke();
-      context.shadowBlur = 0;
-      if (listening) frame = requestAnimationFrame(draw);
-    };
-    const observer = new ResizeObserver(() => { if (!listening) draw(); });
-    observer.observe(element);
-    draw();
-    return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [analyser, listening]);
-  return <div className="scope-graphic" aria-hidden="true">
-    <canvas ref={canvas} />
-    <div className="scope-center"><i /><i /><i /><i /><i /></div>
-  </div>;
-}
-
 function Dashboard() {
   const [status, setStatus] = useState<Status | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [online, setOnline] = useState<boolean | null>(null);
   const [format, setFormat] = useState<AudioFormat>("opus");
   const [listening, setListening] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const [volume, setVolume] = useState(70);
+  const [preset, setPreset] = useState<VisualPreset>("pulse");
   const [working, setWorking] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<{ text: string; error?: boolean } | null>(null);
@@ -124,6 +37,8 @@ function Dashboard() {
   const [folderPath, setFolderPath] = useState("");
   const audio = useRef<HTMLAudioElement>(null);
   const audioContext = useRef<AudioContext | null>(null);
+  const monitorGain = useRef<GainNode | null>(null);
+  const monitorAttempt = useRef(0);
   const tracksInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const requestId = useRef(0);
@@ -151,6 +66,7 @@ function Dashboard() {
     return () => {
       clearInterval(interval);
       ++requestId.current;
+      ++monitorAttempt.current;
       void audioContext.current?.close();
     };
   }, []);
@@ -174,40 +90,62 @@ function Dashboard() {
   async function play(codec: AudioFormat = selectedFormat) {
     const player = audio.current;
     if (!player) return;
-    if (!audioContext.current && typeof AudioContext !== "undefined") {
-      const context = new AudioContext();
-      audioContext.current = context;
-      const meter = context.createAnalyser();
-      meter.fftSize = 512;
-      context.createMediaElementSource(player).connect(meter);
-      meter.connect(context.destination);
-      setAnalyser(meter);
-    }
+    const attempt = ++monitorAttempt.current;
+    setConnecting(true);
     try {
+      if (!audioContext.current && typeof AudioContext !== "undefined") {
+        const context = new AudioContext();
+        audioContext.current = context;
+        const meter = context.createAnalyser();
+        meter.fftSize = 2048;
+        meter.smoothingTimeConstant = .35;
+        const gain = context.createGain();
+        gain.gain.value = volume / 100;
+        player.volume = 1;
+        context.createMediaElementSource(player).connect(meter).connect(gain).connect(context.destination);
+        monitorGain.current = gain;
+        setAnalyser(meter);
+      }
       await audioContext.current?.resume();
+      if (attempt !== monitorAttempt.current) return;
       if (player.dataset.format !== codec || !player.getAttribute("src")) {
         player.dataset.format = codec;
         player.src = streamUrl(codec);
       }
-      player.volume = volume / 100;
+      if (monitorGain.current) monitorGain.current.gain.value = volume / 100;
+      else player.volume = volume / 100;
       await player.play();
-      setListening(true);
+      if (attempt === monitorAttempt.current) setListening(true);
     } catch {
+      if (attempt !== monitorAttempt.current) return;
       setListening(false);
       setNotice({ text: "No se pudo abrir el monitor de audio.", error: true });
+    } finally {
+      if (attempt === monitorAttempt.current) setConnecting(false);
     }
   }
 
   function listen() {
-    if (listening) {
+    if (listening || connecting) {
+      ++monitorAttempt.current;
       audio.current?.pause();
       setListening(false);
+      setConnecting(false);
     } else void play();
+  }
+
+  function changeVolume(value: number) {
+    setVolume(value);
+    if (monitorGain.current && audioContext.current) {
+      monitorGain.current.gain.setTargetAtTime(value / 100, audioContext.current.currentTime, .025);
+    } else if (audio.current) {
+      audio.current.volume = value / 100;
+    }
   }
 
   function selectFormat(codec: AudioFormat) {
     setFormat(codec);
-    if (listening && codec !== selectedFormat) void play(codec);
+    if ((listening || connecting) && codec !== selectedFormat) void play(codec);
   }
 
   async function action(path: string, body?: FormData | object) {
@@ -265,20 +203,26 @@ function Dashboard() {
         </div>
         <div className="rack-grid">
           <section className="panel analyzer" aria-labelledby="analyzer-title">
-            <div className="module-head"><h2 id="analyzer-title"><span className="module-light" />Analizador de señal</h2><span className="module-note">{listening ? "Monitor activo" : "Monitor en pausa"}</span></div>
+            <div className="module-head analyzer-head">
+              <h2 id="analyzer-title"><span className="module-light" />Analizador de señal</h2>
+              <div className="visual-modes" role="group" aria-label="Estilo de visualización">
+                {(Object.keys(visualPresets) as VisualPreset[]).map(style => <button key={style} type="button" aria-pressed={preset === style} onClick={() => setPreset(style)}>{visualPresets[style]}</button>)}
+              </div>
+            </div>
             <div className="scope">
-              <SignalDisplay analyser={analyser} listening={listening} />
+              <SignalDisplay analyser={analyser} listening={listening} preset={preset} />
               <div className="scope-label scope-top"><span>ENTRADA SRT</span><strong>{live ? "En directo" : status?.sourceConnected ? "Escuchando" : "En espera"}</strong></div>
               <div className="scope-label scope-left"><span>SALIDA MP3</span><strong>{status?.fallbackBitrateKbps ?? 320} kbps</strong></div>
               <div className="scope-label scope-right"><span>SALIDA OPUS</span><strong>{status?.opusTierEnabled === false ? "Inactiva" : (status?.opusTierBitrateKbps ?? 96) + " kbps"}</strong></div>
               <div className="scope-label scope-bottom"><span>BUFFER OPUS</span><strong>{status?.engine?.latency?.prebufferSecondsOpus ?? "—"} s</strong></div>
+              <small className="scope-mode">{connecting ? "Conectando monitor" : listening && analyser ? "Reactivo a la señal" : "Animación en espera"}</small>
             </div>
             <div className="transport">
               <audio ref={audio} crossOrigin="anonymous" preload="none" onPause={() => setListening(false)} onEnded={() => setListening(false)} onError={() => setListening(false)} />
-              <button className={"play-button " + (listening ? "playing" : "")} type="button" onClick={listen} aria-label={listening ? "Pausar monitor" : "Escuchar monitor"} aria-pressed={listening}><i /></button>
+              <button className={"play-button " + (listening || connecting ? "playing" : "")} type="button" onClick={listen} aria-label={connecting ? "Cancelar conexión del monitor" : listening ? "Pausar monitor" : "Escuchar monitor"} aria-pressed={listening || connecting}><i /></button>
               <div className="track"><span>EN REPRODUCCIÓN</span><strong title={track?.display}>{live ? "Entrada en directo" : fallback ? track?.title || track?.display || "Música de respaldo" : "Silencio"}</strong><small>{track?.artist || (live ? "OBS Studio" : "Señal de salida")}</small></div>
               <div className="timeline"><progress value={Math.max(0, Math.min(1, track?.progress ?? 0))} /><small>{clock(track?.elapsed)} <span>/</span> {clock(track?.duration)}</small></div>
-              <label className="volume"><span>NIVEL</span><input type="range" min="0" max="100" value={volume} onChange={event => { const next = Number(event.currentTarget.value); setVolume(next); if (audio.current) audio.current.volume = next / 100; }} aria-label="Volumen del monitor" /></label>
+              <label className="volume"><span>NIVEL</span><input type="range" min="0" max="100" value={volume} onChange={event => changeVolume(Number(event.currentTarget.value))} aria-label="Volumen del monitor" /></label>
             </div>
           </section>
           <aside className="side">

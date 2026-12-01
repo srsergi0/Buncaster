@@ -1,3 +1,5 @@
+![Buncaster](docs/assets/buncaster-cover.png)
+
 # Buncaster (BunRadio)
 
 Buncaster is an internet radio server built with **Bun** and **FFmpeg**. It receives live audio from OBS Studio over SRT, serves MP3 and Opus streams over HTTP, and can play music from a local folder when the live source disconnects.
@@ -57,6 +59,8 @@ bun run start -y
 ```
 
 Open `http://127.0.0.1:8080/` for the dashboard.
+
+Choose **Pulso**, **Órbita**, or **Prisma** in the signal analyzer. Start the monitor to let the audio drive the animation. You can turn the monitor volume down to zero and keep the visualization running.
 
 Use **Elegir archivos** or drag tracks into the library to add them to the queue. **Elegir carpeta de respaldo** uploads the supported audio files in a folder and uses them between live broadcasts. Each load accepts up to 250 audio files and 100 MiB. Uploads are saved under `buncaster-uploads/` in the server's working directory. For a dashboard reached remotely, enter the server's stream key under **Acceso al servidor** before uploading.
 
