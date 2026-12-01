@@ -58,6 +58,8 @@ bun run start -y
 
 Open `http://127.0.0.1:8080/` for the dashboard.
 
+Use **Elegir archivos** or drag tracks into the library to add them to the queue. **Elegir carpeta de respaldo** uploads the supported audio files in a folder and uses them between live broadcasts. Each load accepts up to 250 audio files and 100 MiB. Uploads are saved under `buncaster-uploads/` in the server's working directory. For a dashboard reached remotely, enter the server's stream key under **Acceso al servidor** before uploading.
+
 ### Termux (Android)
 
 See the [Termux guide](docs/TERMUX.md) for installing Bun and FFmpeg on Android. Use the SRT settings in this README for OBS.

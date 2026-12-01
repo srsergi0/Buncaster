@@ -37,6 +37,7 @@ import { StreamableHttpTransport, InMemorySessionAdapter } from "mcp-lite";
 import { mcpServer } from "./mcp-server";
 import { FORMAT_CONFIG } from "./format-config";
 import { type IcyClientState, createIcyState, chunkWithIcy } from "./icy-metadata";
+import { storeAudioUpload } from "./audio-upload";
 
 const mcpSessionAdapter = new InMemorySessionAdapter({ maxEventBufferSize: 100 });
 const mcpTransport = new StreamableHttpTransport({
@@ -383,6 +384,37 @@ function engineStatus() {
     }
   }
 
+  if ((path === "/api/upload/queue" || path === "/api/upload/fallback") && req.method === "POST") {
+    const origin = req.headers.get("origin");
+    const hasStreamKey = checkStreamKey(req);
+    if (origin && !hasStreamKey) {
+      try {
+        if (new URL(origin).host !== req.headers.get("host")) return new Response("Forbidden", { status: 403 });
+      } catch { return new Response("Forbidden", { status: 403 }); }
+    }
+    const address = server?.requestIP(req)?.address;
+    const local = address === "127.0.0.1" || address === "::1" || address === "::ffff:127.0.0.1";
+    const proxied = req.headers.has("forwarded") || req.headers.has("x-forwarded-for");
+    if (!config.adminPassword && (!local || proxied) && !hasStreamKey) {
+      return Response.json({ ok: false, message: "Se necesita la clave de transmisión para subir archivos desde otra máquina." }, { status: 401 });
+    }
+    try {
+      const result = await storeAudioUpload(req);
+      if ("status" in result) return Response.json({ ok: false, message: result.message }, { status: result.status });
+      const { setFallbackSource, startFallback } = await import("./audio-router");
+      if (path === "/api/upload/fallback") {
+        setFallbackSource(result.folder);
+      } else {
+        state.fallbackQueue.push(...result.paths);
+        if (!state.isBroadcasting) startFallback();
+      }
+      return Response.json({ ok: true, count: result.paths.length, ignored: result.ignored });
+    } catch (error) {
+      httpLog.fail(ErrorCode.server, "No se pudo guardar la carga de audio", { error: String(error) });
+      return Response.json({ ok: false, message: "No se pudo guardar el audio en el servidor." }, { status: 500 });
+    }
+  }
+
   // Solo pruebas (MOQ_LATENCY_PROBE=true): inyecta un tono marcador en la entrada del motor
   // y devuelve la hora exacta, para medir glass-to-glass en HTTP y en MoQ con el mismo clic.
   if (path === "/admin/api/moq/probe" && req.method === "POST") {
@@ -560,6 +592,7 @@ function engineStatus() {
       totalBytesSentOpus: state.totalBytesSentOpus,
       uptimeSeconds,
       stationName: "BunRadio",
+      ports: { dashboard: config.dashboardPort, output: config.outputPort, srt: config.srtPort },
       detectedBitrateKbps: state.detectedBitrateKbps,
       detectedSampleRate: state.detectedSampleRate,
       fallbackBitrateKbps: config.fallbackBitrateKbps,

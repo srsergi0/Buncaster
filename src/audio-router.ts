@@ -717,7 +717,7 @@ function getAudioFilesRecursive(dir: string): string[] {
       const stat = fs.statSync(filePath);
       if (stat && stat.isDirectory()) {
         results = results.concat(getAudioFilesRecursive(filePath));
-      } else if (/\.(mp3|flac|wav|m4a|aac|ogg)$/i.test(file)) {
+      } else if (/\.(mp3|flac|wav|m4a|aac|ogg|opus)$/i.test(file)) {
         results.push(filePath);
       }
     }
@@ -1428,14 +1428,14 @@ export function setFallbackSource(newSource: string) {
   stopFallback();
   stopSilence();
   // startFallback will re-init with new source (or silence if empty)
-  startFallback();
+  if (!state.isBroadcasting) startFallback();
 }
 
 export function startFallback() {
   // Ensure silence stops when music starts (fix: silence and fallback both writing to master caused rapid switching)
   stopSilence();
   // No fallback: live-only silence
-  if (!config.fallbackSource || config.fallbackSource.trim() === "") {
+  if (!config.fallbackSource.trim() && state.fallbackQueue.length === 0) {
     rtmpLog.ok(Event.fallbackSilence, "Sin música: silencio hasta que haya directo");
     startSilence();
     return;
