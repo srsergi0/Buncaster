@@ -98,7 +98,7 @@ function Dashboard() {
         audioContext.current = context;
         const meter = context.createAnalyser();
         meter.fftSize = 2048;
-        meter.smoothingTimeConstant = .35;
+        meter.smoothingTimeConstant = .56;
         const gain = context.createGain();
         gain.gain.value = volume / 100;
         player.volume = 1;
