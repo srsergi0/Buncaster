@@ -1,0 +1,45 @@
+name: Publish GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'src/web/SignalDisplay.tsx'
+      - 'docs/assets/buncaster-cover.png'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/configure-pages@v5
+      - name: Build the public page
+        run: |
+          bun install --frozen-lockfile
+          mkdir -p "$RUNNER_TEMP/buncaster-pages"
+          cp site/index.html site/site.css site/favicon.png "$RUNNER_TEMP/buncaster-pages/"
+          cp docs/assets/buncaster-cover.png "$RUNNER_TEMP/buncaster-pages/cover.png"
+          bun build site/demo.tsx --target=browser --minify --outfile="$RUNNER_TEMP/buncaster-pages/demo.js"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ runner.temp }}/buncaster-pages
+      - uses: actions/deploy-pages@v4
+        id: deployment

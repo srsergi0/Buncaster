@@ -4,6 +4,8 @@
 
 Buncaster is an internet radio server built with **Bun** and **FFmpeg**. It receives live audio from OBS Studio over SRT, serves MP3 and Opus streams over HTTP, and can play music from a local folder when the live source disconnects.
 
+[Visit the Buncaster website and try the visualizer](https://srsergi0.github.io/Buncaster/).
+
 ---
 
 ## Quick start

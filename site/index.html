@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171a20">
+  <meta name="description" content="Buncaster es una consola de radio abierta con entrada SRT desde OBS, salidas MP3 y Opus y un visualizador reactivo.">
+  <meta property="og:title" content="Buncaster · Radio en directo">
+  <meta property="og:description" content="La consola de radio con entrada SRT, salidas MP3 y Opus y música de respaldo.">
+  <meta property="og:image" content="https://srsergi0.github.io/Buncaster/cover.png">
+  <link rel="icon" href="./favicon.png" type="image/png" sizes="64x64">
+  <link rel="stylesheet" href="./site.css">
+  <title>Buncaster · Radio en directo</title>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="./" aria-label="Buncaster, inicio"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>BUN</strong>CASTER</a>
+      <nav aria-label="Navegación principal">
+        <a href="#consola">Consola</a>
+        <a href="#instalar">Instalación</a>
+      </nav>
+      <a class="repo-link" href="https://github.com/srsergi0/Buncaster">GitHub</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap hero" aria-labelledby="product-title">
+      <div class="hero-copy">
+        <h1 id="product-title">Tu radio,<br> <em>en directo.</em></h1>
+        <p>Emite desde OBS y sirve audio en MP3 y Opus. Buncaster reúne la señal, la cola de reproducción y la música de respaldo en una sola consola.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="#instalar">Instalar Buncaster</a>
+          <a class="button secondary" href="https://github.com/srsergi0/Buncaster/releases/latest">Ver versiones</a>
+        </div>
+        <ul class="platforms" aria-label="Plataformas">
+          <li>Windows</li><li>macOS</li><li>Linux</li><li>Termux</li>
+        </ul>
+      </div>
+      <div class="demo-frame" id="consola">
+        <div class="window-head">
+          <div><span class="signal-dot" aria-hidden="true"></span>Analizador de señal</div>
+          <span>Vista interactiva</span>
+        </div>
+        <div id="demo">
+          <p class="demo-placeholder">Cargando el analizador…</p>
+        </div>
+        <noscript><p class="demo-placeholder">Activa JavaScript para probar el analizador.</p></noscript>
+      </div>
+    </section>
+
+    <section class="wrap signal-flow" aria-label="Flujo de audio">
+      <article>
+        <span class="feature-type"><i></i>ENTRADA SRT</span>
+        <h2>Del estudio a la consola</h2>
+        <p>Envía audio desde OBS a Buncaster y supervisa la señal con el visualizador y el monitor.</p>
+      </article>
+      <article>
+        <span class="feature-type"><i></i>BIBLIOTECA</span>
+        <h2>Música entre emisiones</h2>
+        <p>Arrastra pistas a la cola o carga una carpeta para reproducirla cuando termine el directo.</p>
+      </article>
+      <article>
+        <span class="feature-type"><i></i>SALIDAS HTTP</span>
+        <h2>Dos formas de escuchar</h2>
+        <p>Comparte el enlace MP3 o la salida Opus. Cada oyente puede abrir la señal en su reproductor.</p>
+      </article>
+    </section>
+
+    <section id="instalar" class="install-section">
+      <div class="wrap install-layout">
+        <div>
+          <h2>Instala Buncaster</h2>
+          <p>Ejecuta la línea de tu terminal. Luego abre una terminal nueva y escribe <code>buncaster</code> para iniciar la consola.</p>
+          <a class="docs-link" href="https://github.com/srsergi0/Buncaster#automated-installer">Ver requisitos e instalación en Docker</a>
+        </div>
+        <div class="command-list">
+          <div class="command">
+            <div class="command-head"><span>Windows · PowerShell</span><button type="button" data-copy="windows-command" aria-label="Copiar comando de Windows">Copiar</button></div>
+            <pre><code id="windows-command">&amp; ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.ps1')))</code></pre>
+          </div>
+          <div class="command">
+            <div class="command-head"><span>Linux, macOS y Termux · Bash</span><button type="button" data-copy="bash-command" aria-label="Copiar comando de Bash">Copiar</button></div>
+            <pre><code id="bash-command">curl -fsSL https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.sh | bash</code></pre>
+          </div>
+          <p class="copy-status" id="copy-status" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><strong>BUN</strong>CASTER</a>
+      <div><a href="https://github.com/srsergi0/Buncaster">Código fuente</a><a href="https://github.com/srsergi0/Buncaster/blob/main/LICENSE">Licencia MIT</a></div>
+    </div>
+  </footer>
+  <script type="module" src="./demo.js"></script>
+</body>
+</html>
