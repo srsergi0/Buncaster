@@ -15,6 +15,7 @@
 // =============================================================
 import fs from "fs";
 import { config, type Config } from "./config";
+import { ffmpegExecutable } from "./ffmpeg";
 import { rtmpLog } from "./logger";
 import { Event } from "./events";
 import { state } from "./state";
@@ -217,7 +218,7 @@ async function analyzeFile(file: string): Promise<TrackAnalysis | null> {
   const mtime = mtimeOf(file);
   if (mtime < 0) return null;
   const filter = `ebur128=peak=true:framelog=quiet,silencedetect=n=${config.silenceThresholdDb}dB:d=0.5`;
-  const ff = ["ffmpeg", "-nostats", "-hide_banner", "-threads", "1", "-i", file, "-vn", "-af", filter, "-f", "null", "-"];
+  const ff = [ffmpegExecutable, "-nostats", "-hide_banner", "-threads", "1", "-i", file, "-vn", "-af", filter, "-f", "null", "-"];
   const t0 = Date.now();
   let proc: any;
   if (niceAvailable !== false) {

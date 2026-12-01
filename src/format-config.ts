@@ -1,4 +1,5 @@
 import { rtmpLog } from "./logger";
+import { ffmpegExecutable } from "./ffmpeg";
 import { Event, ErrorCode, hintFor } from "./events";
 
 export type StreamFormat = "mp3" | "ogg" | "aac" | "flac" | "opus";
@@ -52,7 +53,7 @@ export const FORMAT_CONFIG: Record<StreamFormat, FormatConfig> = {
 export function isCodecAvailable(format: StreamFormat): boolean {
   const codec = FORMAT_CONFIG[format].codec;
   try {
-    const proc = Bun.spawnSync(["ffmpeg", "-encoders"], { stdout: "pipe", stderr: "pipe" });
+    const proc = Bun.spawnSync([ffmpegExecutable, "-encoders"], { stdout: "pipe", stderr: "pipe" });
     const output = new TextDecoder().decode(proc.stdout);
     return output.includes(codec);
   } catch {

@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { config } from "./config";
+import { ffmpegExecutable } from "./ffmpeg";
 import { FORMAT_CONFIG, isCodecAvailable, type StreamFormat } from "./format-config";
 import { sysLog } from "./logger";
 import { Event } from "./events";
@@ -140,7 +141,7 @@ export function buildBootReport(): BootReport {
       audioFiles: fallback.files,
     },
     dependencies: {
-      ffmpeg: Bun.which("ffmpeg"),
+      ffmpeg: Bun.which(ffmpegExecutable),
       libs: {
         libmp3lame: exists("/usr/lib/libmp3lame.so.0"),
         libopus: exists("/usr/lib/libopus.so.0"),

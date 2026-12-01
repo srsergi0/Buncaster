@@ -1,6 +1,4 @@
 import crypto from "crypto";
-import { existsSync } from "node:fs";
-import { delimiter, dirname, join } from "node:path";
 import { type StreamFormat, validateFormat } from "./format-config";
 
 export type LogLevel = "debug" | "info" | "warn" | "error";
@@ -152,12 +150,6 @@ function generateStreamKey(): string {
 }
 
 function loadConfig(): Config {
-  const ffmpegDir = join(dirname(process.execPath), "ffmpeg-bin");
-  const ffmpegName = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
-  if (existsSync(join(ffmpegDir, ffmpegName))) {
-    process.env.PATH = [ffmpegDir, process.env.PATH].filter(Boolean).join(delimiter);
-  }
-
   const rtmpKey = process.env.RTMP_STREAM_KEY || generateStreamKey();
   // Dashboard (web) and outputs (streams) can be same or separate — user is prompted via CLI
   const dashboardPort = envInt("DASHBOARD_PORT", envInt("PORT", 8080));

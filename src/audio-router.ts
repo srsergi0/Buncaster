@@ -1,6 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { config } from "./config";
+import { ffmpegExecutable } from "./ffmpeg";
 import { rtmpLog } from "./logger";
 import { state, type DeckState } from "./state";
 import { broadcast, broadcastOpus } from "./broadcaster";
@@ -1120,7 +1121,7 @@ function startFfmpegMasterEncoder() {
   ];
 
   try {
-    state.masterProcess = Bun.spawn(["ffmpeg", ...args], {
+    state.masterProcess = Bun.spawn([ffmpegExecutable, ...args], {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
@@ -1241,7 +1242,7 @@ export function startOpusEncoder() {
   resetOpusGeneration();
   state.opusEncoderGeneration++;
   try {
-    state.opusProcess = Bun.spawn(["ffmpeg", ...args], {
+    state.opusProcess = Bun.spawn([ffmpegExecutable, ...args], {
       stdin: "pipe",
       stdout: "pipe",
       stderr: "pipe",
@@ -1587,7 +1588,7 @@ export function startFallback() {
   }
 
   try {
-    currentDeck.process = Bun.spawn(["ffmpeg", ...args], {
+    currentDeck.process = Bun.spawn([ffmpegExecutable, ...args], {
       stdout: "pipe",
       stderr: "pipe",
     });
@@ -1912,7 +1913,7 @@ export async function runRtmpListener() {
     ];
 
     try {
-      state.sourceProcess = Bun.spawn(["ffmpeg", ...args], {
+      state.sourceProcess = Bun.spawn([ffmpegExecutable, ...args], {
         stdout: "pipe",
         stderr: "pipe",
       });
@@ -2118,7 +2119,7 @@ export async function runSrtListener() {
     ];
 
     try {
-      state.sourceProcess = Bun.spawn(["ffmpeg", ...args], {
+      state.sourceProcess = Bun.spawn([ffmpegExecutable, ...args], {
         stdout: "pipe",
         stderr: "pipe",
       });
