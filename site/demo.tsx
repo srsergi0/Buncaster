@@ -2,92 +2,107 @@ import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { SignalDisplay, visualPresets, type VisualPreset } from "../src/web/SignalDisplay";
 
-type Preview = { context: AudioContext; interval: number };
-const notes = [130.81, 196, 164.81, 261.63, 146.83, 220, 174.61, 293.66];
+const streamUrl = "https://radio-bloom.taptapp.xyz/radiobloom";
+const listeningLevel = .34;
+type PlaybackState = "idle" | "connecting" | "playing" | "error";
+type AudioGraph = { context: AudioContext; volume: GainNode };
 
 function PreviewConsole() {
   const [preset, setPreset] = useState<VisualPreset>("pulse");
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState(false);
-  const preview = useRef<Preview | null>(null);
+  const [state, setState] = useState<PlaybackState>("idle");
+  const audio = useRef<HTMLAudioElement>(null);
+  const graph = useRef<AudioGraph | null>(null);
+  const attempt = useRef(0);
 
-  function stop() {
-    if (!preview.current) return;
-    clearInterval(preview.current.interval);
-    void preview.current.context.close();
-    preview.current = null;
-    setAnalyser(null);
+  function disconnect() {
+    ++attempt.current;
+    if (audio.current) {
+      audio.current.pause();
+      audio.current.removeAttribute("src");
+      audio.current.load();
+    }
   }
 
-  useEffect(() => () => {
-    if (preview.current) {
-      clearInterval(preview.current.interval);
-      void preview.current.context.close();
-    }
+  function streamEnded() {
+    if (!audio.current?.hasAttribute("src")) return;
+    disconnect();
+    setState("error");
+  }
+
+  useEffect(() => {
+    const player = audio.current;
+    return () => {
+      ++attempt.current;
+      player?.pause();
+      player?.removeAttribute("src");
+      player?.load();
+      void graph.current?.context.close();
+    };
   }, []);
 
   async function toggle() {
-    if (preview.current) { stop(); return; }
-    setPending(true);
-    setError(false);
-    let context: AudioContext | undefined;
+    if (state === "connecting" || state === "playing") {
+      disconnect();
+      setState("idle");
+      return;
+    }
+    const player = audio.current;
+    if (!player) return;
+    const id = ++attempt.current;
+    setState("connecting");
+    let timer: number | undefined;
     try {
-      context = new AudioContext();
-      await context.resume();
-      const meter = context.createAnalyser();
-      meter.fftSize = 2048;
-      meter.smoothingTimeConstant = .35;
-      const volume = context.createGain();
-      volume.gain.value = .20;
-      meter.connect(volume).connect(context.destination);
-
-      const voice = (at: number, frequency: number, peak: number, length: number, sweep?: number) => {
-        const oscillator = context!.createOscillator();
-        const envelope = context!.createGain();
-        oscillator.type = sweep ? "sine" : "triangle";
-        oscillator.frequency.setValueAtTime(frequency, at);
-        if (sweep) oscillator.frequency.exponentialRampToValueAtTime(sweep, at + length * .7);
-        envelope.gain.setValueAtTime(.001, at);
-        envelope.gain.linearRampToValueAtTime(peak, at + .018);
-        envelope.gain.exponentialRampToValueAtTime(.001, at + length);
-        oscillator.connect(envelope).connect(meter);
-        oscillator.start(at);
-        oscillator.stop(at + length);
-      };
-
-      let beat = 0;
-      let next = context.currentTime + .03;
-      const schedule = () => {
-        if (next < context!.currentTime) next = context!.currentTime + .025;
-        while (next < context!.currentTime + .14) {
-          const note = notes[beat % notes.length]!;
-          if (beat % 2 === 0) voice(next, 121, .46, .19, 46);
-          voice(next + .012, note, beat % 2 ? .13 : .20, .23);
-          voice(next + .028, note * 4, .034, .125);
-          next += .27;
-          beat++;
-        }
-      };
-      schedule();
-      preview.current = { context, interval: window.setInterval(schedule, 70) };
-      setAnalyser(meter);
+      if (!graph.current && typeof AudioContext !== "undefined") {
+        const context = new AudioContext();
+        const meter = context.createAnalyser();
+        const volume = context.createGain();
+        meter.fftSize = 2048;
+        meter.smoothingTimeConstant = .35;
+        player.volume = 1;
+        context.createMediaElementSource(player).connect(meter).connect(volume).connect(context.destination);
+        graph.current = { context, volume };
+        setAnalyser(meter);
+      }
+      const playback = graph.current;
+      if (playback) {
+        const now = playback.context.currentTime;
+        playback.volume.gain.cancelScheduledValues(now);
+        playback.volume.gain.setValueAtTime(0, now);
+      } else player.volume = listeningLevel;
+      player.src = streamUrl;
+      const ready = Promise.all([playback?.context.resume(), player.play()]);
+      await Promise.race([ready, new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error("Tiempo de conexión agotado")), 18_000);
+      })]);
+      if (id !== attempt.current) return;
+      if (playback) {
+        playback.volume.gain.linearRampToValueAtTime(listeningLevel, playback.context.currentTime + .55);
+      }
+      setState("playing");
     } catch {
-      void context?.close();
-      setError(true);
+      if (id === attempt.current) {
+        disconnect();
+        setState("error");
+      }
     } finally {
-      setPending(false);
+      clearTimeout(timer);
     }
   }
 
+  const listening = state === "playing";
+  const text = state === "error" ? "Radio Bloom no está disponible"
+    : state === "connecting" ? "Conectando con Radio Bloom"
+    : listening ? "Radio Bloom · En directo" : "Radio Bloom";
   return <>
+    <audio ref={audio} crossOrigin="anonymous" preload="none" onError={streamEnded} onEnded={streamEnded} />
     <div className="demo-scope">
-      <SignalDisplay analyser={analyser} listening={!!analyser} preset={preset} />
-      <span className="scope-tag left">MP3</span><span className="scope-tag right">OPUS</span>
-      <span className="scope-tag bottom" role="status">{error ? "El navegador bloqueó el audio" : analyser ? "Señal de muestra activa" : "Señal de muestra"}</span>
+      <SignalDisplay analyser={analyser} listening={listening} preset={preset} />
+      <span className="scope-tag left">RADIO</span><span className="scope-tag right">OPUS</span>
+      <span className="scope-tag bottom" role="status">{text}</span>
     </div>
     <div className="demo-tools">
-      <button className="demo-play" type="button" disabled={pending} aria-pressed={!!analyser} onClick={() => void toggle()}>{pending ? "Conectando…" : analyser ? "Detener muestra" : "Probar señal"}</button>
+      <button className="demo-play" type="button" aria-pressed={listening} onClick={() => void toggle()}>{state === "connecting" ? "Cancelar conexión" : listening ? "Detener radio" : "Probar señal"}</button>
       <div className="demo-presets" role="group" aria-label="Estilo de visualización">
         {(Object.keys(visualPresets) as VisualPreset[]).map(mode => <button key={mode} type="button" aria-pressed={mode === preset} onClick={() => setPreset(mode)}>{visualPresets[mode]}</button>)}
       </div>
