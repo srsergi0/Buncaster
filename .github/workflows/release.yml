@@ -88,17 +88,16 @@ jobs:
             
             ### Instalación rápida
             ```bash
-            # Linux o macOS
             curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | bash
-            "$HOME/.bunradio/bunradio"
             ```
 
             En Windows, ejecuta el instalador de PowerShell. Si ejecutas el instalador Bash desde WSL, instala BunRadio en Windows.
 
             ```powershell
-            & ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/${{ github.repository }}/main/install.ps1')))
-            & "$HOME\.bunradio\bunradio.exe"
+            powershell -NoProfile -Command "irm 'https://raw.githubusercontent.com/${{ github.repository }}/main/install.ps1' | iex"
             ```
+
+            Abre una terminal nueva y ejecuta `buncaster`. Si instalaste desde WSL, ejecuta el comando en una terminal de Windows.
 
             El instalador también descarga `bunradio-public.tar.gz` para el panel web. Si haces una instalación manual, extrae el archivo con el directorio `public/` junto al binario.
 

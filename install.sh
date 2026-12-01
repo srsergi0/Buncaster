@@ -11,6 +11,7 @@ set -e
 
 REPO="srsergi0/Buncaster"
 INSTALL_DIR="${BUNRADIO_DIR:-$HOME/.bunradio}"
+COMMAND_NAME=buncaster
 
 case "${WSL_INTEROP:+WSL}:$(uname -s):$(uname -r)" in
     WSL:*|*:MINGW*:*|*:MSYS*:*|*:CYGWIN*:*|*:Linux:*[Mm]icrosoft*|*:Linux:*WSL*)
@@ -45,6 +46,22 @@ ffmpeg_has_srt() {
         input && $1 == "srt" { found = 1 }
         END { exit !found }
     '
+}
+
+configure_path() {
+    local install_path shell_rc path_line
+    install_path=$(cd "$INSTALL_DIR" && pwd -P)
+    case ":$PATH:" in *":$install_path:"*) return 0 ;; esac
+    case "${SHELL##*/}" in
+        fish) fish -c 'fish_add_path --universal -- $argv[1]' "$install_path"; return ;;
+        zsh) shell_rc="$HOME/.zshrc" ;;
+        *) shell_rc="$HOME/.bashrc" ;;
+    esac
+    path_line=$(printf 'export PATH=%q:$PATH' "$install_path")
+    if ! grep -Fxq -- "$path_line" "$shell_rc" 2>/dev/null; then
+        printf '\n%s\n' "$path_line" >> "$shell_rc"
+    fi
+    printf 'Para actualizar el PATH de esta sesión: source %q\n' "$shell_rc"
 }
 
 # Detectar Termux
@@ -182,26 +199,23 @@ if [ "$IS_TERMUX" = true ]; then
     # Crear script launcher — invoca el binario DIRECTO con shim + MEMTAG_OPTIONS
     # (no pasa por $PREFIX/bin/bun launcher, elimina capa de indireccion)
     mkdir -p "$INSTALL_DIR"
-    printf '#!/data/data/com.termux/files/usr/bin/bash\n' > "$INSTALL_DIR/bunradio"
-    printf 'export MEMTAG_OPTIONS=off\n' >> "$INSTALL_DIR/bunradio"
-    printf 'SHIM_LIB="%s"\n' "$SHIM" >> "$INSTALL_DIR/bunradio"
-    printf 'if [ -f "$SHIM_LIB" ]; then\n' >> "$INSTALL_DIR/bunradio"
-    printf '  if [ -z "${LD_PRELOAD:-}" ]; then\n' >> "$INSTALL_DIR/bunradio"
-    printf '    export LD_PRELOAD="$SHIM_LIB"\n' >> "$INSTALL_DIR/bunradio"
-    printf '  else\n' >> "$INSTALL_DIR/bunradio"
-    printf '    case ":$LD_PRELOAD:" in\n' >> "$INSTALL_DIR/bunradio"
-    printf '      *":$SHIM_LIB:"*) ;;\n' >> "$INSTALL_DIR/bunradio"
-    printf '      *) export LD_PRELOAD="$SHIM_LIB:$LD_PRELOAD" ;;\n' >> "$INSTALL_DIR/bunradio"
-    printf '    esac\n' >> "$INSTALL_DIR/bunradio"
-    printf '  fi\n' >> "$INSTALL_DIR/bunradio"
-    printf 'fi\n' >> "$INSTALL_DIR/bunradio"
-    printf 'cd "$HOME/bunradio" && exec "%s" run start\n' "$BUN_REAL" >> "$INSTALL_DIR/bunradio"
-    chmod 755 "$INSTALL_DIR/bunradio"
+    printf '#!/data/data/com.termux/files/usr/bin/bash\n' > "$INSTALL_DIR/$COMMAND_NAME"
+    printf 'export MEMTAG_OPTIONS=off\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf 'SHIM_LIB="%s"\n' "$SHIM" >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf 'if [ -f "$SHIM_LIB" ]; then\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf '  if [ -z "${LD_PRELOAD:-}" ]; then\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf '    export LD_PRELOAD="$SHIM_LIB"\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf '  else\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf '    case ":$LD_PRELOAD:" in\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf '      *":$SHIM_LIB:"*) ;;\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf '      *) export LD_PRELOAD="$SHIM_LIB:$LD_PRELOAD" ;;\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf '    esac\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf '  fi\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf 'fi\n' >> "$INSTALL_DIR/$COMMAND_NAME"
+    printf 'cd "$HOME/bunradio" && exec "%s" run start\n' "$BUN_REAL" >> "$INSTALL_DIR/$COMMAND_NAME"
+    chmod 755 "$INSTALL_DIR/$COMMAND_NAME"
 
-    # Agregar al PATH si no esta
-    if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
-        echo "export PATH=\"$INSTALL_DIR:\$PATH\"" >> "$HOME/.bashrc"
-    fi
+    configure_path
 
     printf "  ${GREEN}[OK] Instalado en ${REPO_DIR}${NC}\n"
 
@@ -213,7 +227,7 @@ if [ "$IS_TERMUX" = true ]; then
     echo "  Ejecuta tu radio con:"
     echo ""
     printf "    ${CYAN}source ~/.bashrc${NC}\n"
-    printf "    ${CYAN}bunradio${NC}\n"
+    printf "    ${CYAN}buncaster${NC}\n"
     echo ""
     echo "  O directamente:"
     echo ""
@@ -223,11 +237,11 @@ if [ "$IS_TERMUX" = true ]; then
     echo ""
     printf "    ${CYAN}mkdir -p ~/musica${NC}\n"
     printf "    ${CYAN}cp *.mp3 ~/musica/${NC}\n"
-    printf "    ${CYAN}bunradio${NC}\n"
+    printf "    ${CYAN}buncaster${NC}\n"
     echo ""
     echo "  Links:"
     echo "    Stream:  http://localhost:8080/opus"
-    echo "    OBS:     usa la URL SRT que muestra bunradio"
+    echo "    OBS:     usa la URL SRT que muestra buncaster"
     echo ""
     exit 0
 fi
@@ -331,7 +345,6 @@ if [[ "$PLATFORM" == linux-* ]] && compgen -G '/lib/ld-musl-*.so.1' >/dev/null; 
     PLATFORM+=-musl
 fi
 BINARY_NAME="bunradio-$PLATFORM"
-COMMAND_NAME=bunradio
 FFMPEG_NAME=ffmpeg
 FFMPEG_DIR="$INSTALL_DIR/ffmpeg-bin"
 
@@ -363,17 +376,7 @@ fi
 "${SUDO[@]}" install -m 644 "$STAGING_DIR"/public/* "$INSTALL_DIR/public/"
 "${SUDO[@]}" install -m 755 "$STAGING_DIR/$COMMAND_NAME" "$INSTALL_DIR/$COMMAND_NAME"
 
-if [[ ":$PATH:" != *":$INSTALL_DIR:"* ]]; then
-    case "${SHELL##*/}" in
-        zsh) SHELL_RC="$HOME/.zshrc" ;;
-        *) SHELL_RC="$HOME/.bashrc" ;;
-    esac
-    PATH_LINE=$(printf 'export PATH=%q:$PATH' "$INSTALL_DIR")
-    if ! grep -Fxq -- "$PATH_LINE" "$SHELL_RC" 2>/dev/null; then
-        printf '\n%s\n' "$PATH_LINE" >> "$SHELL_RC"
-    fi
-    printf 'Para actualizar el PATH de esta sesión: source %q\n' "$SHELL_RC"
-fi
+configure_path
 
-printf 'Instalado. Ejecuta: %q\n' "$INSTALL_DIR/$COMMAND_NAME"
+printf 'Instalado. Abre una terminal nueva y ejecuta: buncaster\n'
 printf 'Dashboard: http://127.0.0.1:8080/\n'

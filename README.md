@@ -10,19 +10,19 @@ Buncaster is an internet radio server built with **Bun** and **FFmpeg**. It rece
 
 The installer checks whether FFmpeg can receive SRT and installs a compatible package when needed. The desktop installer downloads the CLI and dashboard from [GitHub Releases](https://github.com/srsergi0/Buncaster/releases).
 
-**Windows.** Run these commands in PowerShell. The Bash installer also detects WSL or Git Bash and delegates to this native Windows installer. When installing from WSL, launch BunRadio from Windows PowerShell after the install finishes.
+**Windows.** Install from PowerShell with one command.
 
 ```powershell
-& ([scriptblock]::Create((Invoke-RestMethod 'https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.ps1')))
-& "$HOME\.bunradio\bunradio.exe"
+powershell -NoProfile -Command "irm 'https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.ps1' | iex"
 ```
 
-**Linux, macOS, and Android (Termux).** Run these commands in Bash.
+**Linux, macOS, and Android (Termux).** Install from Bash with one command. From WSL or Git Bash, this command installs the native Windows executable.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/srsergi0/Buncaster/main/install.sh | bash
-"$HOME/.bunradio/bunradio"
 ```
+
+Open a new terminal and run **`buncaster`**. If you installed from WSL, run the command in a Windows terminal.
 
 Linux uses the distribution's package manager and may ask for your `sudo` password. On macOS, the installer requires Homebrew to install `ffmpeg-full`. Windows uses WinGet if a compatible FFmpeg is unavailable. Desktop binaries target x86-64 and ARM64 on Linux (glibc or musl), macOS, and Windows. The CLI prints the dashboard and OBS URLs at startup.
 

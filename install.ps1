@@ -26,6 +26,20 @@ function Find-WinGetFfmpeg {
     }
 }
 
+function Add-BuncasterToPath([string]$Directory) {
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $entries = $userPath -split ';' | ForEach-Object {
+        [Environment]::ExpandEnvironmentVariables($_.Trim().Trim('"')).TrimEnd('\')
+    }
+    if ($entries -notcontains $Directory.TrimEnd('\')) {
+        $updatedPath = (@($userPath, $Directory) | Where-Object { $_ }) -join ';'
+        [Environment]::SetEnvironmentVariable('Path', $updatedPath, 'User')
+    }
+    if (($env:Path -split ';') -notcontains $Directory) {
+        $env:Path += ";$Directory"
+    }
+}
+
 $architecture = $env:PROCESSOR_ARCHITEW6432
 if (!$architecture) { $architecture = $env:PROCESSOR_ARCHITECTURE }
 $platform = switch ($architecture) {
@@ -36,6 +50,7 @@ $platform = switch ($architecture) {
 
 $installDir = Join-Path $HOME '.bunradio'
 if ($env:BUNRADIO_DIR) { $installDir = $env:BUNRADIO_DIR }
+$installDir = [IO.Path]::GetFullPath($installDir)
 $ffmpegDir = Join-Path $installDir 'ffmpeg-bin'
 $localFfmpeg = Join-Path $ffmpegDir 'ffmpeg.exe'
 $pathFfmpeg = Get-Command ffmpeg.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -84,9 +99,10 @@ try {
     foreach ($asset in $assets) {
         Copy-Item -LiteralPath (Join-Path $staging "public\$asset") -Destination $publicDir -Force
     }
-    $command = Join-Path $installDir 'bunradio.exe'
+    $command = Join-Path $installDir 'buncaster.exe'
     Copy-Item -LiteralPath $binary -Destination $command -Force
-    Write-Host "Instalado en Windows. Abre PowerShell y ejecuta: & '$($command.Replace("'", "''"))'"
+    Add-BuncasterToPath $installDir
+    Write-Host 'Instalado en Windows. Abre una terminal nueva y ejecuta: buncaster'
     Write-Host 'Dashboard: http://127.0.0.1:8080/'
 } finally {
     if ([IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($staging)) -eq $tempRoot) {
